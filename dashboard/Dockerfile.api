@@ -1,0 +1,22 @@
+# Author: Max Stoddard
+FROM node:22-alpine
+
+ENV NODE_ENV=production
+
+WORKDIR /app
+
+COPY dashboard/package.json dashboard/package-lock.json ./dashboard/
+RUN cd dashboard && npm ci --include=dev
+
+COPY dashboard ./dashboard
+COPY input-data-versions ./input-data-versions
+
+WORKDIR /app/dashboard
+
+RUN npm run build:server && npm prune --omit=dev
+
+RUN mkdir -p /app/tmp && chown node:node /app/tmp
+
+USER node
+
+CMD ["node", "dist-server/server/index.js"]

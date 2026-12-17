@@ -1,0 +1,68 @@
+/bin
+/experiments
+/.worktrees
+/.codex
+/.superpowers/
+/docs/superpowers/
+
+# ignore Intellij IDEA/vscode cruft
+/.idea
+*.iml
+/target
+.vscode
+
+# ignore Ecplise IDE cruft
+.classpath
+.project
+
+# ignore some documents
+/docs/ChangeLog
+/docs/cloud/
+/docs/windows/
+
+# ignore python pyc files
+*.pyc
+
+# ignore root-level CSV/PNG outputs
+/*.csv
+/*.png
+
+# ignore all private data
+*.privdata
+*.dta
+/*-data/
+private-datasets/
+src/main/resources/experiments/outputs
+scripts/python/experiments/was/outputs/
+tmp/
+
+# Results tracking allowlist (keep only canonical tracked baselines)
+Results/**
+!Results/
+!Results/v0-output/
+!Results/v0-output/**
+!Results/v4.0-output/
+!Results/v4.0-output/**
+
+AGENTS.md
+AGENT*.md
+/agents/
+ignore_me*
+CLAUDE.md
+TODO.md
+.skills
+PROMPT.md
+
+# dashboard artifacts
+dashboard/node_modules/
+dashboard/dist/
+dashboard/dist-server/
+dashboard/electron/node_modules/
+dashboard/electron/dist/
+dashboard/release/
+
+# dashboard smoke artifacts
+dashboard/.smoke-dist/
+
+# C++ port build output
+/cpp/build/

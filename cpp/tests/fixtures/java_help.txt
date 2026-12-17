@@ -1,0 +1,12 @@
+usage: spatial-housing-model
+ -configFile <arg>     Configuration file to be used (address within
+                       project folder). By default,
+                       'src/main/resources/config.properties' is used.
+ -dev                  Removes security question before erasing the
+                       contentinside output folder (if the folder already
+                       exists).
+ -help                 Print input arguments usage information.
+ -outputFolder <arg>   Folder in which to collect all results (address
+                       within project folder). By default,
+                       'Results/<current date and time>/' is used. The
+                       folder will be created if it does not exist.

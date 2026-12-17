@@ -1,0 +1,2526 @@
+{
+  "author": "Max Stoddard",
+  "schema_version": 3,
+  "description": "Structured dashboard-facing history for input-data versions, calibration provenance, and legacy WAS validation diffs.",
+  "fields": {
+    "version_id": "Display version id in notes (for example v0a, v2.1, v4.0).",
+    "snapshot_folder": "Snapshot folder under input-data-versions/ used by switch-input-data.sh.",
+    "validation_dataset": "WAS dataset key used for validation (w3 or r8).",
+    "description": "Human description of what changed for this version.",
+    "updated_data_sources": "Short source tags previously shown in brackets.",
+    "calibration_files": "Calibration or update script path(s) for this version.",
+    "config_parameters": "Config keys changed or explicitly status-confirmed at this version milestone.",
+    "parameter_changes": "Per-parameter change/status list with config key and resolved dataset source (or null for scalar-only changes).",
+    "config_parameter": "Changed or status-confirmed config key name.",
+    "dataset_source": "Resolved config value for file-backed parameters (for example src/main/resources/*.csv); null when not file-backed.",
+    "validation": {
+      "status": "Validation status recorded for the snapshot entry: complete | in_progress.",
+      "income_diff_pct": "Legacy WAS validation income total diff percentage; nullable when the tracked validation summary no longer emits this field.",
+      "housing_wealth_diff_pct": "Legacy WAS validation housing wealth total diff percentage; nullable when the tracked validation summary no longer emits this field.",
+      "financial_wealth_diff_pct": "Legacy WAS validation financial wealth total diff percentage; nullable when the tracked validation summary no longer emits this field.",
+      "note": "Optional release-note or tracked-validation summary text, especially for modern summaries that do not use the legacy diff fields."
+    }
+  },
+  "entries": [
+    {
+      "version_id": "v0a",
+      "snapshot_folder": "v0",
+      "validation_dataset": "w3",
+      "description": "Original model + Wave 3 val",
+      "updated_data_sources": [],
+      "calibration_files": [],
+      "config_parameters": [],
+      "parameter_changes": [],
+      "validation": {
+        "status": "complete",
+        "income_diff_pct": 2.29,
+        "housing_wealth_diff_pct": 18.92,
+        "financial_wealth_diff_pct": 14.26
+      },
+      "method_variations": []
+    },
+    {
+      "version_id": "v0b",
+      "snapshot_folder": "v0",
+      "validation_dataset": "r8",
+      "description": "Original model + Round 8 val",
+      "updated_data_sources": [
+        "was"
+      ],
+      "calibration_files": [],
+      "config_parameters": [],
+      "parameter_changes": [],
+      "validation": {
+        "status": "complete",
+        "income_diff_pct": 16.97,
+        "housing_wealth_diff_pct": 47.26,
+        "financial_wealth_diff_pct": 17.99
+      },
+      "method_variations": []
+    },
+    {
+      "version_id": "v1.0",
+      "snapshot_folder": "v1.0",
+      "validation_dataset": "r8",
+      "description": "Replaced DATA_INCOME_GIVEN_AGE with the R8 weighted age-income joint distribution using positive-and-trimmed non-rent income filtering.",
+      "updated_data_sources": [
+        "was"
+      ],
+      "calibration_files": [
+        "scripts/python/calibration/was/income_age_joint_prob_dist.py"
+      ],
+      "config_parameters": [
+        "DATA_INCOME_GIVEN_AGE"
+      ],
+      "parameter_changes": [
+        {
+          "config_parameter": "DATA_INCOME_GIVEN_AGE",
+          "dataset_source": "src/main/resources/AgeGrossIncomeJointDist.csv"
+        }
+      ],
+      "validation": {
+        "status": "complete",
+        "income_diff_pct": 5.46,
+        "housing_wealth_diff_pct": 35.59,
+        "financial_wealth_diff_pct": 13.26
+      },
+      "method_variations": [
+        {
+          "config_parameters": [
+            "DATA_INCOME_GIVEN_AGE"
+          ],
+          "improvement_summary": "Switched to filtered and trimmed weighted age-income joint estimation to reduce unstable tail-driven bins.",
+          "why_changed": "To improve robustness of empirical density estimates while preserving the central income-age structure used by the model.",
+          "method_chosen": "weighted log-income by age joint distribution with positive-and-trimmed income filtering",
+          "decision_logic": "Objective=stability/robustness; Why=positive filtering and tail trimming stabilize bin estimates; Tradeoff=extreme tails are removed from calibration support."
+        }
+      ]
+    },
+    {
+      "version_id": "v1.1",
+      "snapshot_folder": "v1.1",
+      "validation_dataset": "r8",
+      "description": "Replaced DATA_WEALTH_GIVEN_INCOME with the R8 weighted gross-income/net-wealth joint distribution in log space.",
+      "updated_data_sources": [
+        "was"
+      ],
+      "calibration_files": [
+        "scripts/python/calibration/was/wealth_income_joint_prob_dist.py"
+      ],
+      "config_parameters": [
+        "DATA_WEALTH_GIVEN_INCOME"
+      ],
+      "parameter_changes": [
+        {
+          "config_parameter": "DATA_WEALTH_GIVEN_INCOME",
+          "dataset_source": "src/main/resources/GrossIncomeNetWealthJointDist.csv"
+        }
+      ],
+      "validation": {
+        "status": "complete",
+        "income_diff_pct": 4.66,
+        "housing_wealth_diff_pct": 34.36,
+        "financial_wealth_diff_pct": 12.22
+      },
+      "method_variations": [
+        {
+          "config_parameters": [
+            "DATA_WEALTH_GIVEN_INCOME"
+          ],
+          "improvement_summary": "Moved to log-space weighted gross-income/net-wealth joint estimation with positive-wealth and filtered-income constraints.",
+          "why_changed": "To produce cleaner and more stable wealth-income joint densities and avoid distortions from invalid wealth support.",
+          "method_chosen": "weighted joint distribution for gross income vs net wealth in log space",
+          "decision_logic": "Objective=stability/robustness; Why=positive wealth constraints and filtered income support stable log-space joint densities; Tradeoff=non-positive wealth rows are excluded."
+        }
+      ]
+    },
+    {
+      "version_id": "v1.2",
+      "snapshot_folder": "v1.2",
+      "validation_dataset": "r8",
+      "description": "Switched DATA_BTL_PROBABILITY to the R8 buy-to-let probability table built from non-rent income percentile bins.",
+      "updated_data_sources": [
+        "was"
+      ],
+      "calibration_files": [
+        "scripts/python/calibration/was/btl_probability_per_income_percentile_bin.py"
+      ],
+      "config_parameters": [
+        "DATA_BTL_PROBABILITY"
+      ],
+      "parameter_changes": [
+        {
+          "config_parameter": "DATA_BTL_PROBABILITY",
+          "dataset_source": "src/main/resources/BTLProbabilityPerIncomePercentileBin-R8.csv"
+        }
+      ],
+      "validation": {
+        "status": "complete",
+        "income_diff_pct": 4.6,
+        "housing_wealth_diff_pct": 32.97,
+        "financial_wealth_diff_pct": 12.28
+      },
+      "method_variations": [
+        {
+          "config_parameters": [
+            "DATA_BTL_PROBABILITY"
+          ],
+          "improvement_summary": "Standardized to direct percentile-bin estimation of BTL probability using non-rent income ranking and rental-income positivity marker.",
+          "why_changed": "To align empirical calibration output to the required model table shape with transparent, reproducible semantics.",
+          "method_chosen": "percentile binning over gross non-rent income and rental-income positivity as BTL marker",
+          "decision_logic": "Objective=target reproduction; Why=direct percentile-bin estimator aligns with required output table shape; Tradeoff=keeps a simple semantic indicator instead of model-heavy inference."
+        }
+      ]
+    },
+    {
+      "version_id": "v1.3",
+      "snapshot_folder": "v1.3",
+      "validation_dataset": "r8",
+      "description": "Replaced DATA_AGE_DISTRIBUTION with the R8 weighted 8-band age distribution using the 75-95 compatibility tail bin.",
+      "updated_data_sources": [
+        "was"
+      ],
+      "calibration_files": [
+        "scripts/python/calibration/was/age_dist.py"
+      ],
+      "config_parameters": [
+        "DATA_AGE_DISTRIBUTION"
+      ],
+      "parameter_changes": [
+        {
+          "config_parameter": "DATA_AGE_DISTRIBUTION",
+          "dataset_source": "src/main/resources/Age8-R8-Weighted.csv"
+        }
+      ],
+      "validation": {
+        "status": "complete",
+        "income_diff_pct": 7.19,
+        "housing_wealth_diff_pct": 22.1,
+        "financial_wealth_diff_pct": 12.34
+      },
+      "method_variations": [
+        {
+          "config_parameters": [
+            "DATA_AGE_DISTRIBUTION"
+          ],
+          "improvement_summary": "Recomputed weighted age histogram under R8 while retaining compatibility banding convention.",
+          "why_changed": "To update empirical age structure with newer data without breaking downstream assumptions tied to legacy age-band shape.",
+          "method_chosen": "weighted age histogram by WAS age bands",
+          "decision_logic": "Objective=backward compatibility; Why=R8 75-95 convention preserves downstream compatibility while updating dataset coverage; Tradeoff=retains legacy-style age-band structure."
+        }
+      ]
+    },
+    {
+      "version_id": "v2.0",
+      "snapshot_folder": "v2.0",
+      "validation_dataset": "r8",
+      "description": "Updated DATA_NATIONAL_INSURANCE_RATES to the 2025-2026 Class 1 employee contribution table.",
+      "updated_data_sources": [
+        "gov"
+      ],
+      "calibration_files": [
+        "N/A (manual source-data update)"
+      ],
+      "config_parameters": [
+        "DATA_NATIONAL_INSURANCE_RATES"
+      ],
+      "parameter_changes": [
+        {
+          "config_parameter": "DATA_NATIONAL_INSURANCE_RATES",
+          "dataset_source": "src/main/resources/NationalInsuranceRates.csv"
+        }
+      ],
+      "validation": {
+        "status": "complete",
+        "income_diff_pct": 7.08,
+        "housing_wealth_diff_pct": 27.41,
+        "financial_wealth_diff_pct": 13.18,
+        "note": "Corrected thresholds to 12584 and 50284."
+      },
+      "method_variations": [
+        {
+          "config_parameters": [
+            "DATA_NATIONAL_INSURANCE_RATES"
+          ],
+          "improvement_summary": "Replaced NI thresholds/rates with direct source-of-truth policy values for the target tax regime.",
+          "why_changed": "To keep model deductions empirically aligned with official policy tables instead of stale historical bands.",
+          "method_chosen": "direct table update from source data",
+          "decision_logic": "Objective=target reproduction; Why=policy-table parameters are direct-source values rather than inferred estimates; Tradeoff=depends on source table update cadence."
+        }
+      ]
+    },
+    {
+      "version_id": "v2.1",
+      "snapshot_folder": "v2.1",
+      "validation_dataset": "r8",
+      "description": "Updated DATA_TAX_RATES to the 2025-2026 UK income tax band table.",
+      "updated_data_sources": [
+        "gov"
+      ],
+      "calibration_files": [
+        "N/A (manual source-data update)"
+      ],
+      "config_parameters": [
+        "DATA_TAX_RATES"
+      ],
+      "parameter_changes": [
+        {
+          "config_parameter": "DATA_TAX_RATES",
+          "dataset_source": "src/main/resources/TaxRates.csv"
+        }
+      ],
+      "validation": {
+        "status": "complete",
+        "income_diff_pct": 6.37,
+        "housing_wealth_diff_pct": 23.28,
+        "financial_wealth_diff_pct": 12.03
+      },
+      "method_variations": [
+        {
+          "config_parameters": [
+            "DATA_TAX_RATES"
+          ],
+          "improvement_summary": "Updated income-tax thresholds and rates directly from official tables.",
+          "why_changed": "To maintain empirical realism in post-tax income calculations and affordability behavior under current policy values.",
+          "method_chosen": "direct table update from source data",
+          "decision_logic": "Objective=target reproduction; Why=tax bands/rates are direct-source values and should not be statistically fitted; Tradeoff=depends on source table update cadence."
+        }
+      ]
+    },
+    {
+      "version_id": "v2.2",
+      "snapshot_folder": "v2.2",
+      "validation_dataset": "r8",
+      "description": "Updated GOVERNMENT_GENERAL_PERSONAL_ALLOWANCE and GOVERNMENT_MONTHLY_INCOME_SUPPORT to the modern policy baseline used by the R8 calibration branch.",
+      "updated_data_sources": [
+        "gov"
+      ],
+      "calibration_files": [
+        "scripts/python/experiments/was/personal_allowance.py"
+      ],
+      "config_parameters": [
+        "GOVERNMENT_GENERAL_PERSONAL_ALLOWANCE",
+        "GOVERNMENT_MONTHLY_INCOME_SUPPORT"
+      ],
+      "parameter_changes": [
+        {
+          "config_parameter": "GOVERNMENT_GENERAL_PERSONAL_ALLOWANCE",
+          "dataset_source": null
+        },
+        {
+          "config_parameter": "GOVERNMENT_MONTHLY_INCOME_SUPPORT",
+          "dataset_source": null
+        }
+      ],
+      "validation": {
+        "status": "complete",
+        "income_diff_pct": 7.52,
+        "housing_wealth_diff_pct": 23.91,
+        "financial_wealth_diff_pct": 12.13
+      },
+      "method_variations": [
+        {
+          "config_parameters": [
+            "GOVERNMENT_GENERAL_PERSONAL_ALLOWANCE",
+            "GOVERNMENT_MONTHLY_INCOME_SUPPORT"
+          ],
+          "improvement_summary": "Introduced allowance-policy selection using empirical fit comparison against observed net incomes.",
+          "why_changed": "To choose policy settings with better measured agreement to validation targets rather than preserving legacy assumptions.",
+          "method_chosen": "compare log-squared fit to observed net incomes under two allowance assumptions",
+          "decision_logic": "Objective=direct method justification; Why=single allowance minimizes fit error vs observed net incomes under current pipeline; Tradeoff=diagnostic comparison, not a full fiscal-policy model."
+        }
+      ]
+    },
+    {
+      "version_id": "v3.0",
+      "snapshot_folder": "v3.0",
+      "validation_dataset": "r8",
+      "description": "Recalibrated HOUSE_PRICES_SCALE and HOUSE_PRICES_SHAPE from 2025 Land Registry Price Paid Data using the focused status-A lognormal fit.",
+      "updated_data_sources": [
+        "ppd"
+      ],
+      "calibration_files": [
+        "scripts/python/calibration/ppd/house_price_lognormal_fit.py"
+      ],
+      "config_parameters": [
+        "HOUSE_PRICES_SCALE",
+        "HOUSE_PRICES_SHAPE"
+      ],
+      "parameter_changes": [
+        {
+          "config_parameter": "HOUSE_PRICES_SCALE",
+          "dataset_source": null
+        },
+        {
+          "config_parameter": "HOUSE_PRICES_SHAPE",
+          "dataset_source": null
+        }
+      ],
+      "validation": {
+        "status": "complete",
+        "income_diff_pct": 7.33,
+        "housing_wealth_diff_pct": 32.97,
+        "financial_wealth_diff_pct": 13.07
+      },
+      "method_variations": [
+        {
+          "config_parameters": [
+            "HOUSE_PRICES_SCALE",
+            "HOUSE_PRICES_SHAPE"
+          ],
+          "improvement_summary": "Adopted focused status-A lognormal fitting with population moments for house prices.",
+          "why_changed": "To reduce noise sensitivity and improve parameter stability under current transaction-data quality.",
+          "method_chosen": "focused status-A method with population standard deviation",
+          "decision_logic": "Objective=stability/robustness; Why=status-A filtering and population moments provide cleaner, stable estimates under current data assumptions; Tradeoff=small residual mismatch vs legacy targets may persist from data drift."
+        }
+      ]
+    },
+    {
+      "version_id": "v3.1",
+      "snapshot_folder": "v3.1",
+      "validation_dataset": "r8",
+      "description": "Recalibrated RENTAL_PRICES_SCALE and RENTAL_PRICES_SHAPE from the 2024 NMG renter sample using the qhousing {3,4} weighted lognormal fit.",
+      "updated_data_sources": [
+        "nmg"
+      ],
+      "calibration_files": [
+        "scripts/python/calibration/nmg/nmg_rental_lognormal_fit.py"
+      ],
+      "config_parameters": [
+        "RENTAL_PRICES_SCALE",
+        "RENTAL_PRICES_SHAPE"
+      ],
+      "parameter_changes": [
+        {
+          "config_parameter": "RENTAL_PRICES_SCALE",
+          "dataset_source": null
+        },
+        {
+          "config_parameter": "RENTAL_PRICES_SHAPE",
+          "dataset_source": null
+        }
+      ],
+      "validation": {
+        "status": "complete",
+        "income_diff_pct": 7.02,
+        "housing_wealth_diff_pct": 29.84,
+        "financial_wealth_diff_pct": 12.56
+      },
+      "method_variations": [
+        {
+          "config_parameters": [
+            "RENTAL_PRICES_SCALE",
+            "RENTAL_PRICES_SHAPE"
+          ],
+          "improvement_summary": "Selected weighted private-renter subset fitting for rental lognormal parameters.",
+          "why_changed": "To better reproduce calibration targets with method choices shown empirically strongest in search.",
+          "method_chosen": "weighted lognormal fit over private renter qhousing values",
+          "decision_logic": "Objective=target reproduction; Why=weighted qhousing {3,4} variant is closest/exact at displayed precision in search results; Tradeoff=ties method to private-renter subset definition."
+        }
+      ]
+    },
+    {
+      "version_id": "v3.2",
+      "snapshot_folder": "v3.2",
+      "validation_dataset": "r8",
+      "description": "Recalibrated DESIRED_RENT_SCALE and DESIRED_RENT_EXPONENT from 2024 NMG midpoint income/rent data using the weighted log-space fit.",
+      "updated_data_sources": [
+        "nmg"
+      ],
+      "calibration_files": [
+        "scripts/python/calibration/nmg/nmg_desired_rent_power_fit.py"
+      ],
+      "config_parameters": [
+        "DESIRED_RENT_SCALE",
+        "DESIRED_RENT_EXPONENT"
+      ],
+      "parameter_changes": [
+        {
+          "config_parameter": "DESIRED_RENT_SCALE",
+          "dataset_source": null
+        },
+        {
+          "config_parameter": "DESIRED_RENT_EXPONENT",
+          "dataset_source": null
+        }
+      ],
+      "validation": {
+        "status": "complete",
+        "income_diff_pct": 7.41,
+        "housing_wealth_diff_pct": 27.57,
+        "financial_wealth_diff_pct": 12.36
+      },
+      "method_variations": [
+        {
+          "config_parameters": [
+            "DESIRED_RENT_SCALE",
+            "DESIRED_RENT_EXPONENT"
+          ],
+          "improvement_summary": "Switched to midpoint mapping plus weighted log-space regression for desired-rent power fit.",
+          "why_changed": "To reduce high-rent and upper-bound bias while retaining strong reproduction of target coefficients.",
+          "method_chosen": "midpoint mappings with weighted log-space regression",
+          "decision_logic": "Objective=target reproduction; Why=midpoint mappings with log-weighted fitting reproduce targets while reducing upper-bound and high-rent bias; Tradeoff=not optimized for level-space SSE."
+        }
+      ]
+    },
+    {
+      "version_id": "v3.3",
+      "snapshot_folder": "v3.3",
+      "validation_dataset": "r8",
+      "description": "Updated BTL_P_INCOME_DRIVEN and BTL_P_CAPITAL_DRIVEN from the 2024 NMG legacy-weighted BTL strategy aggregation.",
+      "updated_data_sources": [
+        "nmg"
+      ],
+      "calibration_files": [
+        "scripts/python/calibration/nmg/nmg_btl_strategy_probabilities.py"
+      ],
+      "config_parameters": [
+        "BTL_P_INCOME_DRIVEN",
+        "BTL_P_CAPITAL_DRIVEN"
+      ],
+      "parameter_changes": [
+        {
+          "config_parameter": "BTL_P_INCOME_DRIVEN",
+          "dataset_source": null
+        },
+        {
+          "config_parameter": "BTL_P_CAPITAL_DRIVEN",
+          "dataset_source": null
+        }
+      ],
+      "validation": {
+        "status": "complete",
+        "income_diff_pct": 6.72,
+        "housing_wealth_diff_pct": 29.73,
+        "financial_wealth_diff_pct": 12.69
+      },
+      "method_variations": [
+        {
+          "config_parameters": [
+            "BTL_P_INCOME_DRIVEN",
+            "BTL_P_CAPITAL_DRIVEN"
+          ],
+          "improvement_summary": "Used legacy-weighted strategy aggregation with schema fallback for BTL split estimation.",
+          "why_changed": "To preserve behavioral continuity while supporting newer input schema variants.",
+          "method_chosen": "legacy-weighted strategy aggregation with schema auto-detection",
+          "decision_logic": "Objective=backward compatibility; Why=legacy_weighted preserves historical strategy semantics while supporting 2024 schema fallback; Tradeoff=keeps legacy classification structure."
+        }
+      ]
+    },
+    {
+      "version_id": "v3.4",
+      "snapshot_folder": "v3.4",
+      "validation_dataset": "r8",
+      "description": "Updated MORTGAGE_DURATION_YEARS using the PSD 2024 modal-midpoint term method selected for stability.",
+      "updated_data_sources": [
+        "psd"
+      ],
+      "calibration_files": [
+        "scripts/python/calibration/psd/psd_2024_pure_direct_calibration.py"
+      ],
+      "config_parameters": [
+        "MORTGAGE_DURATION_YEARS"
+      ],
+      "parameter_changes": [
+        {
+          "config_parameter": "MORTGAGE_DURATION_YEARS",
+          "dataset_source": null
+        }
+      ],
+      "validation": {
+        "status": "complete",
+        "income_diff_pct": 7.06,
+        "housing_wealth_diff_pct": 33.29,
+        "financial_wealth_diff_pct": 12.88
+      },
+      "method_variations": [
+        {
+          "config_parameters": [
+            "MORTGAGE_DURATION_YEARS"
+          ],
+          "improvement_summary": "Adopted modal-midpoint term calibration selected for quarter-to-quarter stability.",
+          "why_changed": "To prioritize robust reproduction under repeated calibrations instead of minimum single-run distance.",
+          "method_chosen": "modal_midpoint_round with open-top year assumption 45",
+          "decision_logic": "Objective=stability/robustness; Why=modal midpoint was top-ranked for rounded quarter-to-quarter stability; Tradeoff=not always minimum raw-distance estimator."
+        }
+      ]
+    },
+    {
+      "version_id": "v3.5",
+      "snapshot_folder": "v3.5",
+      "validation_dataset": "r8",
+      "description": "Updated DOWNPAYMENT_FTB_SCALE and DOWNPAYMENT_FTB_SHAPE using the PSD 2024 median-anchored non-FTB proxy downpayment fit.",
+      "updated_data_sources": [
+        "psd"
+      ],
+      "calibration_files": [
+        "scripts/python/calibration/psd/psd_2024_pure_direct_calibration.py"
+      ],
+      "config_parameters": [
+        "DOWNPAYMENT_FTB_SCALE",
+        "DOWNPAYMENT_FTB_SHAPE"
+      ],
+      "parameter_changes": [
+        {
+          "config_parameter": "DOWNPAYMENT_FTB_SCALE",
+          "dataset_source": null
+        },
+        {
+          "config_parameter": "DOWNPAYMENT_FTB_SHAPE",
+          "dataset_source": null
+        }
+      ],
+      "validation": {
+        "status": "complete",
+        "income_diff_pct": 7.06,
+        "housing_wealth_diff_pct": 33.29,
+        "financial_wealth_diff_pct": 12.88
+      },
+      "method_variations": [
+        {
+          "config_parameters": [
+            "DOWNPAYMENT_FTB_SCALE",
+            "DOWNPAYMENT_FTB_SHAPE"
+          ],
+          "improvement_summary": "Used median-anchored downpayment fitting with within-bin integration for FTB parameters.",
+          "why_changed": "To improve robustness of estimated distribution shape across plausible tail assumptions.",
+          "method_chosen": "median_anchored_nonftb_independent with within-bin integration points 11",
+          "decision_logic": "Objective=stability/robustness; Why=median anchoring and within-bin integration improved robust reproducibility across candidate tails; Tradeoff=not always the closest method by raw error in expanded grids."
+        }
+      ]
+    },
+    {
+      "version_id": "v3.6",
+      "snapshot_folder": "v3.6",
+      "validation_dataset": "r8",
+      "description": "Updated DOWNPAYMENT_OO_SCALE and DOWNPAYMENT_OO_SHAPE using the PSD 2024 constrained non-FTB proxy owner-occupier fit.",
+      "updated_data_sources": [
+        "psd"
+      ],
+      "calibration_files": [
+        "scripts/python/calibration/psd/psd_2024_pure_direct_calibration.py"
+      ],
+      "config_parameters": [
+        "DOWNPAYMENT_OO_SCALE",
+        "DOWNPAYMENT_OO_SHAPE"
+      ],
+      "parameter_changes": [
+        {
+          "config_parameter": "DOWNPAYMENT_OO_SCALE",
+          "dataset_source": null
+        },
+        {
+          "config_parameter": "DOWNPAYMENT_OO_SHAPE",
+          "dataset_source": null
+        }
+      ],
+      "validation": {
+        "status": "complete",
+        "income_diff_pct": 6.86,
+        "housing_wealth_diff_pct": 34.34,
+        "financial_wealth_diff_pct": 12.54
+      },
+      "method_variations": [
+        {
+          "config_parameters": [
+            "DOWNPAYMENT_OO_SCALE",
+            "DOWNPAYMENT_OO_SHAPE"
+          ],
+          "improvement_summary": "Applied constrained non-FTB proxy downpayment fitting for owner-occupier parameter stability.",
+          "why_changed": "To derive robust OO downpayment estimates despite limited direct observability of true OO-only bins.",
+          "method_chosen": "median_anchored_nonftb_independent with non-FTB proxy from all-minus-FTB bins",
+          "decision_logic": "Objective=stability/robustness; Why=non-FTB proxy with constrained physical tail assumptions gave robust production estimates; Tradeoff=accepts proxy contamination risk vs unavailable direct OO observables."
+        }
+      ]
+    },
+    {
+      "version_id": "v4.0",
+      "snapshot_folder": "v4.0",
+      "validation_dataset": "r8",
+      "description": "Promoted BUY_SCALE, BUY_EXPONENT, BUY_MU, and BUY_SIGMA to the constrained-quantile BUY v2 production calibration.",
+      "updated_data_sources": [
+        "psd",
+        "ppd"
+      ],
+      "calibration_files": [
+        "scripts/python/calibration/psd/psd_buy_budget_calibration_v2.py",
+        "scripts/python/experiments/psd/psd_buy_budget_quantile_method_search_v2.py"
+      ],
+      "config_parameters": [
+        "BUY_SCALE",
+        "BUY_EXPONENT",
+        "BUY_MU",
+        "BUY_SIGMA"
+      ],
+      "parameter_changes": [
+        {
+          "config_parameter": "BUY_SCALE",
+          "dataset_source": null
+        },
+        {
+          "config_parameter": "BUY_EXPONENT",
+          "dataset_source": null
+        },
+        {
+          "config_parameter": "BUY_MU",
+          "dataset_source": null
+        },
+        {
+          "config_parameter": "BUY_SIGMA",
+          "dataset_source": null
+        }
+      ],
+      "validation": {
+        "status": "complete",
+        "income_diff_pct": 7.192856,
+        "housing_wealth_diff_pct": 12.534289,
+        "financial_wealth_diff_pct": 13.438086,
+        "note": "Stable v4.0 release from modern realism-constrained BUY* calibration with completed R8 validation."
+      },
+      "method_variations": [
+        {
+          "config_parameters": [
+            "BUY_SCALE",
+            "BUY_EXPONENT",
+            "BUY_MU",
+            "BUY_SIGMA"
+          ],
+          "improvement_summary": "Promoted BUY* to a modern realism-constrained quantile method with explicit hard gates and completed validation.",
+          "why_changed": "To prevent implausible desired-purchase behavior while keeping calibration anchored to PSD 2024 and PPD 2024/2025 evidence.",
+          "method_chosen": "constrained quantile fit with Pareto top-bin modeling and objective penalties (anchor+p95+sigma+curve), selecting BUY_SCALE=7.6238412132, BUY_EXPONENT=1.0028939531, BUY_MU=0, BUY_SIGMA=0.4326188972",
+          "decision_logic": "Objective=direct method justification; Why=realism-first constrained optimization with explicit guardrails and diagnostics blocks invalid promotions while remaining data-anchored; Tradeoff=legacy 2011 target closeness is comparison-only."
+        }
+      ]
+    },
+    {
+      "version_id": "v4.1",
+      "snapshot_folder": "v4.1",
+      "validation_dataset": "r8",
+      "description": "Aligned BANK_LTV_HARD_MAX_* and CENTRAL_BANK_LTV_HARD_MAX_* caps for the default FTB, HM, and BTL policy baseline.",
+      "updated_data_sources": [
+        "config-only",
+        "uk-mortgage-policy-alignment"
+      ],
+      "calibration_files": [
+        "N/A (config-only policy-alignment update)"
+      ],
+      "config_parameters": [
+        "BANK_LTV_HARD_MAX_FTB",
+        "BANK_LTV_HARD_MAX_HM",
+        "BANK_LTV_HARD_MAX_BTL",
+        "CENTRAL_BANK_LTV_HARD_MAX_FTB",
+        "CENTRAL_BANK_LTV_HARD_MAX_HM",
+        "CENTRAL_BANK_LTV_HARD_MAX_BTL"
+      ],
+      "parameter_changes": [
+        {
+          "config_parameter": "BANK_LTV_HARD_MAX_FTB",
+          "dataset_source": null
+        },
+        {
+          "config_parameter": "BANK_LTV_HARD_MAX_HM",
+          "dataset_source": null
+        },
+        {
+          "config_parameter": "BANK_LTV_HARD_MAX_BTL",
+          "dataset_source": null
+        },
+        {
+          "config_parameter": "CENTRAL_BANK_LTV_HARD_MAX_FTB",
+          "dataset_source": null
+        },
+        {
+          "config_parameter": "CENTRAL_BANK_LTV_HARD_MAX_HM",
+          "dataset_source": null
+        },
+        {
+          "config_parameter": "CENTRAL_BANK_LTV_HARD_MAX_BTL",
+          "dataset_source": null
+        }
+      ],
+      "validation": {
+        "status": "complete",
+        "income_diff_pct": null,
+        "housing_wealth_diff_pct": null,
+        "financial_wealth_diff_pct": null,
+        "note": "Tracked 2024 validation summary regenerated on 2026-04-15T10:26:26Z after the v4.1 LTV-cap alignment. overallCompositeLoss=0.684077. Required metrics passing: Housing Transactions, Advances to FTB, Household Debt to Income, House Price to Household Disposable Income, House Price Growth, Income Distribution Realism, Housing Wealth Distribution Realism, and Financial Wealth Distribution Realism. Required metrics failing: Mortgage Approvals, Advances to Home Movers, Advances to BTL, HPI Mean, HPI Std, HPI Cycle Period, Owner-Occupier Debt to Income, Rental Yield, and Interest Rate Spread. The tracked validation summary no longer emits the legacy total-diff percentage fields."
+      },
+      "method_variations": [
+        {
+          "config_parameters": [
+            "BANK_LTV_HARD_MAX_FTB",
+            "BANK_LTV_HARD_MAX_HM",
+            "BANK_LTV_HARD_MAX_BTL",
+            "CENTRAL_BANK_LTV_HARD_MAX_FTB",
+            "CENTRAL_BANK_LTV_HARD_MAX_HM",
+            "CENTRAL_BANK_LTV_HARD_MAX_BTL"
+          ],
+          "improvement_summary": "Aligned bank and central-bank hard LTV ceilings so the default representative-bank limits match the intended policy ceilings for FTB, HM, and BTL experiments.",
+          "why_changed": "To avoid internal bank LTV caps making higher central-bank LTV settings non-binding and to provide a clearer default policy baseline across borrower types.",
+          "method_chosen": "Direct config fork from v4.0 with targeted LTV ceiling updates.",
+          "decision_logic": "Objective=policy-story interpretability; Why=match the representative-bank hard LTV caps to the central-bank defaults for owner-occupier lending and raise the BTL ceiling to 0.85 for aligned experiments; Tradeoff=the clearer aligned policy baseline modestly worsens several tracked credit and affordability metrics versus v4.0."
+        }
+      ]
+    },
+    {
+      "version_id": "v4.2",
+      "snapshot_folder": "v4.2",
+      "validation_dataset": "r8",
+      "description": "Promoted HPA_EXPECTATION_FACTOR and HPA_EXPECTATION_CONST to the preferred 2024 national midpoint_exact Category-A Huber expectation fit and republished validation.",
+      "updated_data_sources": [
+        "nmg",
+        "ppd"
+      ],
+      "calibration_files": [
+        "scripts/python/experiments/nmg/nmg_hpa_expectation_method_search.py",
+        "scripts/python/calibration/nmg/nmg_hpa_expectation_fit.py"
+      ],
+      "config_parameters": [
+        "HPA_EXPECTATION_FACTOR",
+        "HPA_EXPECTATION_CONST"
+      ],
+      "parameter_changes": [
+        {
+          "config_parameter": "HPA_EXPECTATION_FACTOR",
+          "dataset_source": null
+        },
+        {
+          "config_parameter": "HPA_EXPECTATION_CONST",
+          "dataset_source": null
+        }
+      ],
+      "validation": {
+        "status": "complete",
+        "income_diff_pct": null,
+        "housing_wealth_diff_pct": null,
+        "financial_wealth_diff_pct": null,
+        "note": "Tracked 2024 validation summary regenerated on 2026-04-15T10:26:37Z after promoting the Huber HPA expectation default. overallCompositeLoss=0.655058. Required metrics passing: Housing Transactions, Advances to FTB, Household Debt to Income, House Price to Household Disposable Income, House Price Growth, Income Distribution Realism, Housing Wealth Distribution Realism, and Financial Wealth Distribution Realism. Required metrics failing: Mortgage Approvals, Advances to Home Movers, Advances to BTL, HPI Mean, HPI Std, HPI Cycle Period, Owner-Occupier Debt to Income, Rental Yield, and Interest Rate Spread. The tracked validation summary no longer emits the legacy total-diff percentage fields."
+      },
+      "method_variations": [
+        {
+          "config_parameters": [
+            "HPA_EXPECTATION_FACTOR",
+            "HPA_EXPECTATION_CONST"
+          ],
+          "improvement_summary": "Replaced the rejected all-transactions expectation proxy with the revised Category A-only annualised PPD signal and promoted the admissible midpoint_exact fit into the v4.2 snapshot.",
+          "why_changed": "To avoid shipping the negative-factor all-transactions fit while keeping the production expectation rule simple, reproducible, and aligned with the approved v4.2 design.",
+          "method_chosen": "Category A only + annual_mean_annualised + midpoint_exact over the 2018-2024 NMG window, yielding HPA_EXPECTATION_FACTOR=0.1150752545 and HPA_EXPECTATION_CONST=0.0034084162; the all-transactions comparison was rejected at factor=-0.0919792144 and const=0.0104582814; strict 2020-2024 sensitivity remained admissible at factor=0.0535966141 and const=0.0092043687.",
+          "decision_logic": "Objective=direct method justification; Why=rank admissible before inadmissible, then preferred-band status, in-window RMSE, and simplicity under the fixed Category A annual_mean_annualised production surface; Tradeoff=the winning fit is admissible but outside the preferred factor band, early anchors still rely on fallback bases (2018->2012, 2019->2018), and 2025 PPD remains excluded to avoid future leakage."
+        },
+        {
+          "config_parameters": [
+            "HPA_EXPECTATION_FACTOR",
+            "HPA_EXPECTATION_CONST"
+          ],
+          "improvement_summary": "Promoted the preferred-band Huber default and replaced the earlier v4.2 Category-A OLS pair with the stronger national midpoint_exact fit.",
+          "why_changed": "To make the defended 2024 recalibration method the repo default rather than keeping the earlier simpler OLS fallback, while preserving a transparent history of the superseded v4.2 values.",
+          "method_chosen": "BoE NMG Survey waves 2018-2024, diagnostic NMG waves 2015-2017 and 2025-pt1/2025-pt2, and Land Registry Price Paid Data 2011, 2012, and 2018-2025; national_cross_section + midpoint_exact + annual_mean_annualised + Category A + Huber, yielding HPA_EXPECTATION_FACTOR=0.2887897073 and HPA_EXPECTATION_CONST=-0.0059593352. This replaced the earlier v4.2 OLS values HPA_EXPECTATION_FACTOR=0.1150752545 and HPA_EXPECTATION_CONST=0.0034084162.",
+          "decision_logic": "Objective=defensible 2024 recalibration; Why=the narrowed production search now defaults to the national midpoint_exact Category-A annualised Huber fit because it lands in the preferred plausibility band and is more robust to unstable survey years than the earlier OLS default; Tradeoff=the live v4.2 coefficients move materially away from the superseded simpler OLS pair and the current linkage workbook still does not support matched-panel production fits across 2018-2024."
+        }
+      ]
+    },
+    {
+      "version_id": "v4.3",
+      "snapshot_folder": "v4.3",
+      "validation_dataset": "r8",
+      "description": "Promoted CENTRAL_BANK_INITIAL_BASE_RATE to the full-year 2024 daily-weighted Bank Rate mean as the first BoE bank-parameter refresh step.",
+      "updated_data_sources": [
+        "boe"
+      ],
+      "calibration_files": [
+        "scripts/python/experiments/boe/boe_bank_parameter_method_search.py",
+        "scripts/python/calibration/boe/boe_bank_parameter_calibration.py"
+      ],
+      "config_parameters": [
+        "CENTRAL_BANK_INITIAL_BASE_RATE"
+      ],
+      "parameter_changes": [
+        {
+          "config_parameter": "CENTRAL_BANK_INITIAL_BASE_RATE",
+          "dataset_source": null
+        }
+      ],
+      "validation": {
+        "status": "complete",
+        "income_diff_pct": null,
+        "housing_wealth_diff_pct": null,
+        "financial_wealth_diff_pct": null,
+        "note": "Tracked 2024 validation summary regenerated on 2026-04-15T12:39:36Z after promoting the BoE 2024 Bank Rate mean. overallCompositeLoss=0.339373. Required metrics passing: Housing Transactions, Advances to FTB, Household Debt to Income, House Price to Household Disposable Income, House Price Growth, Interest Rate Spread, Income Distribution Realism, Housing Wealth Distribution Realism, and Financial Wealth Distribution Realism. Required metrics failing: Mortgage Approvals, Advances to Home Movers, Advances to BTL, HPI Mean, HPI Std, HPI Cycle Period, Owner-Occupier Debt to Income, and Rental Yield. The tracked validation summary no longer emits the legacy total-diff percentage fields."
+      },
+      "method_variations": [
+        {
+          "config_parameters": [
+            "CENTRAL_BANK_INITIAL_BASE_RATE"
+          ],
+          "improvement_summary": "Promoted the central-bank startup rate to the full-year 2024 daily-weighted BoE Bank Rate mean.",
+          "why_changed": "To align the central-bank startup rate with the same 2024 macro window used by the tracked validation targets while beginning the staged bank-parameter refresh.",
+          "method_chosen": "Daily-weighted monthly Bank Rate mean over Jan-Dec 2024, yielding CENTRAL_BANK_INITIAL_BASE_RATE=0.051083333333333335.",
+          "decision_logic": "Objective=direct method justification; Why=the full-year 2024 daily-weighted mean matches the validation window more closely than January or December snapshots; Tradeoff=v4.3 is intentionally a partial startup-rate recalibration step and only becomes startup-rate coherent once BANK_INITIAL_RATE is updated in v4.4."
+        }
+      ]
+    },
+    {
+      "version_id": "v4.4",
+      "snapshot_folder": "v4.4",
+      "validation_dataset": "r8",
+      "description": "Promoted BANK_INITIAL_RATE to the full-year 2024 Bank Rate plus housing-tools mortgage-spread proxy mean and restored startup-rate coherence.",
+      "updated_data_sources": [
+        "boe"
+      ],
+      "calibration_files": [
+        "scripts/python/experiments/boe/boe_bank_parameter_method_search.py",
+        "scripts/python/calibration/boe/boe_bank_parameter_calibration.py"
+      ],
+      "config_parameters": [
+        "BANK_INITIAL_RATE"
+      ],
+      "parameter_changes": [
+        {
+          "config_parameter": "BANK_INITIAL_RATE",
+          "dataset_source": null
+        }
+      ],
+      "validation": {
+        "status": "complete",
+        "income_diff_pct": null,
+        "housing_wealth_diff_pct": null,
+        "financial_wealth_diff_pct": null,
+        "note": "Tracked 2024 validation summary regenerated on 2026-04-15T12:43:12Z after promoting the 2024 mortgage-rate proxy mean. overallCompositeLoss=0.354519. Required metrics passing: Housing Transactions, Advances to FTB, Household Debt to Income, House Price to Household Disposable Income, Interest Rate Spread, Income Distribution Realism, Housing Wealth Distribution Realism, and Financial Wealth Distribution Realism. Required metrics warning: House Price Growth. Required metrics failing: Mortgage Approvals, Advances to Home Movers, Advances to BTL, HPI Mean, HPI Std, HPI Cycle Period, Owner-Occupier Debt to Income, and Rental Yield. The tracked validation summary no longer emits the legacy total-diff percentage fields."
+      },
+      "method_variations": [
+        {
+          "config_parameters": [
+            "BANK_INITIAL_RATE"
+          ],
+          "improvement_summary": "Promoted the representative-bank startup mortgage rate to the full-year 2024 Bank Rate plus housing-tools spread mean.",
+          "why_changed": "To make the startup mortgage rate coherent with the promoted central-bank base rate under the same 2024 calibration window.",
+          "method_chosen": "Monthly Bank Rate plus monthly housing-tools owner-occupier 2-year 75% LTV spread over Jan-Dec 2024, yielding BANK_INITIAL_RATE=0.05649531436698348.",
+          "decision_logic": "Objective=direct method justification; Why=the full-year 2024 mortgage-rate proxy keeps the startup lending rate aligned to the same validation window as the promoted base rate; Tradeoff=the resulting v4.4 snapshot restores startup-rate coherence but leaves house-price growth in the tracked validation warning band."
+        }
+      ]
+    },
+    {
+      "version_id": "v4.5",
+      "snapshot_folder": "v4.5",
+      "validation_dataset": "r8",
+      "description": "Promoted BANK_D_INTEREST_D_DEMAND to the full pre-2025 spread-delta versus credit-delta fit and recorded the rejected negative 2024-only diagnostic.",
+      "updated_data_sources": [
+        "boe",
+        "ons"
+      ],
+      "calibration_files": [
+        "scripts/python/experiments/boe/boe_bank_parameter_method_search.py",
+        "scripts/python/calibration/boe/boe_bank_parameter_calibration.py"
+      ],
+      "config_parameters": [
+        "BANK_D_INTEREST_D_DEMAND"
+      ],
+      "parameter_changes": [
+        {
+          "config_parameter": "BANK_D_INTEREST_D_DEMAND",
+          "dataset_source": null
+        }
+      ],
+      "validation": {
+        "status": "complete",
+        "income_diff_pct": null,
+        "housing_wealth_diff_pct": null,
+        "financial_wealth_diff_pct": null,
+        "note": "Tracked 2024 validation summary regenerated on 2026-04-15T12:47:07Z after promoting the pre-2025 delta-fit bank demand-response coefficient. overallCompositeLoss=0.368960. Required metrics passing: Housing Transactions, Advances to FTB, Household Debt to Income, House Price to Household Disposable Income, Interest Rate Spread, Income Distribution Realism, Housing Wealth Distribution Realism, and Financial Wealth Distribution Realism. Required metrics failing: Mortgage Approvals, Advances to Home Movers, Advances to BTL, House Price Growth, HPI Mean, HPI Std, HPI Cycle Period, Owner-Occupier Debt to Income, and Rental Yield. The tracked validation summary no longer emits the legacy total-diff percentage fields."
+      },
+      "method_variations": [
+        {
+          "config_parameters": [
+            "BANK_D_INTEREST_D_DEMAND"
+          ],
+          "improvement_summary": "Promoted the bank credit-response coefficient to the positive full-overlap spread-delta versus credit-delta fit.",
+          "why_changed": "To calibrate the demand-response term directly against the model\u2019s own monthly update equation while rejecting the negative 2024-only fit.",
+          "method_chosen": "Through-origin fit on Delta spread_fraction = beta * Delta credit_per_household over the full 1995-2024 overlap, yielding BANK_D_INTEREST_D_DEMAND=5.471987263431394e-07; rejected 2024-only fit = -5.91912917550825e-06.",
+          "decision_logic": "Objective=direct method justification; Why=the longer pre-2025 overlap yields a positive coefficient under the model-consistent delta equation while the 2024-only fit is negative and therefore not defensible as the live default; Tradeoff=the promoted coefficient is materially smaller than the legacy value and this intermediate version worsens several macro credit and affordability metrics versus v4.4."
+        }
+      ]
+    },
+    {
+      "version_id": "v4.6",
+      "snapshot_folder": "v4.6",
+      "validation_dataset": "r8",
+      "description": "Promoted BANK_INITIAL_CREDIT_SUPPLY to the full-year 2024 VTUZ per-household mean using the ONS 2024 households denominator.",
+      "updated_data_sources": [
+        "boe",
+        "ons"
+      ],
+      "calibration_files": [
+        "scripts/python/experiments/boe/boe_bank_parameter_method_search.py",
+        "scripts/python/calibration/boe/boe_bank_parameter_calibration.py"
+      ],
+      "config_parameters": [
+        "BANK_INITIAL_CREDIT_SUPPLY"
+      ],
+      "parameter_changes": [
+        {
+          "config_parameter": "BANK_INITIAL_CREDIT_SUPPLY",
+          "dataset_source": null
+        }
+      ],
+      "validation": {
+        "status": "complete",
+        "income_diff_pct": null,
+        "housing_wealth_diff_pct": null,
+        "financial_wealth_diff_pct": null,
+        "note": "Tracked 2024 validation summary regenerated on 2026-04-15T12:50:50Z after promoting the 2024 VTUZ per-household credit-supply mean. overallCompositeLoss=0.355437. Required metrics passing: Housing Transactions, Advances to FTB, Household Debt to Income, House Price to Household Disposable Income, House Price Growth, Interest Rate Spread, Income Distribution Realism, Housing Wealth Distribution Realism, and Financial Wealth Distribution Realism. Required metrics failing: Mortgage Approvals, Advances to Home Movers, Advances to BTL, HPI Mean, HPI Std, HPI Cycle Period, Owner-Occupier Debt to Income, and Rental Yield. The tracked validation summary no longer emits the legacy total-diff percentage fields."
+      },
+      "method_variations": [
+        {
+          "config_parameters": [
+            "BANK_INITIAL_CREDIT_SUPPLY"
+          ],
+          "improvement_summary": "Promoted the startup credit-supply level to the full-year 2024 VTUZ per-household mean.",
+          "why_changed": "To align the representative-bank startup credit supply with the same 2024 BoE/ONS window used for the other bank-parameter refresh steps.",
+          "method_chosen": "Monthly VTUZ gross lending converted to pounds per household with the locked ONS denominator of 28,600,000 over Jan-Dec 2024, yielding BANK_INITIAL_CREDIT_SUPPLY=704.9388111888112.",
+          "decision_logic": "Objective=direct method justification; Why=the chosen per-household mean keeps the supply proxy aligned to the same 2024 window as the promoted startup-rate parameters and restores the best overall validation balance within the v4.3-v4.6 chain; Tradeoff=the direct data-aligned supply level still leaves mortgage approvals, HM advances, BTL advances, owner-occupier debt to income, and rental yield outside the required bands."
+        }
+      ]
+    },
+    {
+      "version_id": "v4.7",
+      "snapshot_folder": "v4.7",
+      "validation_dataset": "r8",
+      "description": "Rebased UK_HOUSEHOLDS and UK_DWELLINGS to the retained official 2024 ONS and country dwelling-stock artifacts using source-native downloadable values.",
+      "updated_data_sources": [
+        "ons",
+        "dluhc",
+        "statswales",
+        "nrs",
+        "finance-ni"
+      ],
+      "calibration_files": [
+        "scripts/python/calibration/official/uk_housing_stock_totals_2024.py"
+      ],
+      "config_parameters": [
+        "UK_HOUSEHOLDS",
+        "UK_DWELLINGS"
+      ],
+      "parameter_changes": [
+        {
+          "config_parameter": "UK_HOUSEHOLDS",
+          "dataset_source": null
+        },
+        {
+          "config_parameter": "UK_DWELLINGS",
+          "dataset_source": null
+        }
+      ],
+      "validation": {
+        "status": "complete",
+        "income_diff_pct": null,
+        "housing_wealth_diff_pct": null,
+        "financial_wealth_diff_pct": null,
+        "note": "Tracked 2024 validation summary regenerated on 2026-04-15T17:34:28Z after promoting the official 2024 UK household and dwelling stock totals. overallCompositeLoss=0.474122 versus v4.6=0.355437 (delta +0.118685). Required metrics passing: Advances to FTB, Advances to Home Movers, House Price Growth, Interest Rate Spread, Income Distribution Realism, and Financial Wealth Distribution Realism. Required metrics warning: HPI Mean and HPI Cycle Period. Required metrics failing: Mortgage Approvals, Housing Transactions, Advances to BTL, Household Debt to Income, House Price to Household Disposable Income, HPI Std, Owner-Occupier Debt to Income, Rental Yield, and Housing Wealth Distribution Realism. Status changes versus v4.6: Housing Transactions pass->fail, Advances to Home Movers fail->pass, Household Debt to Income pass->fail, House Price to Household Disposable Income pass->fail, HPI Mean fail->warn, HPI Cycle Period fail->warn, and Housing Wealth Distribution Realism pass->fail. The corrected stock totals materially increase the implied houses-per-household target from 0.855681 to 1.072284, so this release should be treated as an official-source stock correction with a validation regression rather than a fit improvement. The prior v4.6 BoE per-household denominator remains intentionally unchanged in this version."
+      },
+      "method_variations": [
+        {
+          "config_parameters": [
+            "UK_HOUSEHOLDS",
+            "UK_DWELLINGS"
+          ],
+          "improvement_summary": "Rebased the UK household and dwelling stock anchors to the retained 2024 official artifacts using source-native downloadable values instead of rounded public headline comparators.",
+          "why_changed": "To make the stock anchors directly reproducible from the official source files and to avoid mixing rounded England and Scotland headline figures with more granular downloadable tables.",
+          "method_chosen": "UK_HOUSEHOLDS from the ONS workbook sheet 5 'All households' 2024 Estimate = 28,609 thousand => 28,609,000; UK_DWELLINGS = England 25,617,413 + Wales 1,482,600 + Scotland 2,740,973 + Northern Ireland 835,988 = 30,676,974; rejected rounded comparators: 28,600,000 households and 30,679,588 dwellings.",
+          "decision_logic": "Objective=direct method justification; Why=the downloadable official artifacts provide the most auditable published 2024 totals and avoid mixed-precision headline drift; Tradeoff=the corrected stock totals materially worsen v4.7 validation versus v4.6 and the prior BoE per-household denominator remains intentionally unresolved in this release."
+        }
+      ]
+    },
+    {
+      "version_id": "v4.8",
+      "snapshot_folder": "v4.8",
+      "validation_dataset": "r8",
+      "description": "Recalibrated HOLD_PERIOD to the published EHS 2023-24 Annex Table 3.6 all-owner-occupier average years in current home.",
+      "updated_data_sources": [
+        "ehs"
+      ],
+      "calibration_files": [
+        "scripts/python/calibration/official/ehs_hold_period_2024.py"
+      ],
+      "config_parameters": [
+        "HOLD_PERIOD"
+      ],
+      "parameter_changes": [
+        {
+          "config_parameter": "HOLD_PERIOD",
+          "dataset_source": "private-datasets/ehs/2023-24_EHS_Headline_Report_Chapter_3_Housing_History_and_future_housing_Annex_Tables.ods"
+        }
+      ],
+      "validation": {
+        "status": "complete",
+        "income_diff_pct": null,
+        "housing_wealth_diff_pct": null,
+        "financial_wealth_diff_pct": null,
+        "note": "Tracked 2024 validation summary regenerated on 2026-04-16T12:12:55Z after promoting the published EHS 2023-24 Annex Table 3.6 all-owner-occupier hold period. overallCompositeLoss=0.481595 versus v4.7=0.474122 (delta +0.007473). Required metrics passing: Advances to FTB, Advances to Home Movers, House Price Growth, HPI Mean, Interest Rate Spread, Income Distribution Realism, and Financial Wealth Distribution Realism. Required metrics failing: Mortgage Approvals, Housing Transactions, Advances to BTL, Household Debt to Income, House Price to Household Disposable Income, HPI Std, HPI Cycle Period, Owner-Occupier Debt to Income, Rental Yield, and Housing Wealth Distribution Realism. Status changes versus v4.7: HPI Mean warn->pass and HPI Cycle Period warn->fail. This release should be treated as an official EHS hold-period refresh with a small overall validation regression and two HPI status changes versus v4.7."
+      },
+      "method_variations": [
+        {
+          "config_parameters": [
+            "HOLD_PERIOD"
+          ],
+          "improvement_summary": "Rebased the owner-occupier hold period to the published EHS 2023-24 annex-table mean.",
+          "why_changed": "To align HOLD_PERIOD with the latest retained official EHS housing-history publication and make the extraction directly reproducible from the released annex table.",
+          "method_chosen": "AT3_6 -> all owner occupiers -> 2023-24 = 17.2, promoted directly as HOLD_PERIOD.",
+          "decision_logic": "Objective=direct method justification; Why=user chose the published 2023-24 EHS AT3_6 all-owner-occupier mean as the authoritative recalibration source; Tradeoff=this supersedes the earlier 17.0 value instead of reconstructing a legacy raw-row method."
+        }
+      ]
+    },
+    {
+      "version_id": "v4.9",
+      "snapshot_folder": "v4.9",
+      "validation_dataset": "r8",
+      "description": "Recalibrated BANK_AGE_LIMIT to the public-proxy conservative mainstream benchmark of 75 using retained top-5 lender age-cap evidence.",
+      "updated_data_sources": [
+        "lloyds",
+        "nationwide",
+        "natwest",
+        "santander",
+        "barclays"
+      ],
+      "calibration_files": [
+        "scripts/python/calibration/boe/boe_bank_age_limit_calibration.py"
+      ],
+      "config_parameters": [
+        "BANK_AGE_LIMIT"
+      ],
+      "parameter_changes": [
+        {
+          "config_parameter": "BANK_AGE_LIMIT",
+          "dataset_source": null
+        }
+      ],
+      "validation": {
+        "status": "complete",
+        "income_diff_pct": null,
+        "housing_wealth_diff_pct": null,
+        "financial_wealth_diff_pct": null,
+        "note": "Tracked 2024 validation summary regenerated on 2026-04-17T16:14:38Z after promoting the public-proxy BANK_AGE_LIMIT recalibration to 75. overallCompositeLoss=0.597213 versus v4.8=0.481595 (delta +0.115618). Required metrics passing: Advances to FTB, House Price Growth, Interest Rate Spread, Income Distribution Realism, and Financial Wealth Distribution Realism. Required metrics warning: HPI Mean. Required metrics failing: Mortgage Approvals, Housing Transactions, Advances to Home Movers, Advances to BTL, Household Debt to Income, House Price to Household Disposable Income, HPI Std, HPI Cycle Period, Owner-Occupier Debt to Income, Rental Yield, and Housing Wealth Distribution Realism. Status changes versus v4.8: Advances to Home Movers pass->fail and HPI Mean pass->warn. This release should be treated as a public-proxy BANK_AGE_LIMIT refresh that corrects the unrealistic legacy age cap but materially worsens tracked 2024 validation versus v4.8."
+      },
+      "method_variations": [
+        {
+          "config_parameters": [
+            "BANK_AGE_LIMIT"
+          ],
+          "improvement_summary": "Replaced the unresolved legacy BANK_AGE_LIMIT = 65 placeholder with a retained public-lender proxy benchmark of 75.",
+          "why_changed": "To remove a clearly unrealistic 65 cap for an overloaded mortgage-age parameter while staying within the available public 2024/near-2024 evidence and preserving a conservative mainstream benchmark.",
+          "method_chosen": "conservative_mainstream_mode = mode of explicit origination caps (70, 75, 75) and repay-by caps (80, 75, 75, 75, 80), yielding BANK_AGE_LIMIT = 75; rejected alternatives: hybrid_midpoint_round = 75 and repay_cap_mean_round = 77.",
+          "decision_logic": "Objective=direct method justification; Why=the approved conservative mode is the least misleading public proxy for the model's single overloaded scalar once 65 is rejected by the retained lender evidence; Tradeoff=the promoted value is not a direct market-wide 2024 maturity-age observation and the tracked validation worsens versus v4.8."
+        }
+      ]
+    },
+    {
+      "version_id": "v4.10",
+      "snapshot_folder": "v4.10",
+      "validation_dataset": "r8",
+      "description": "Recalibrated BANK_ICR_HARD_MIN to the public-proxy 1.25 lender floor using retained Paragon 2024 criteria with UK Finance Q1-Q4 2024 ICRs as context only.",
+      "updated_data_sources": [
+        "paragon",
+        "uk_finance"
+      ],
+      "calibration_files": [
+        "scripts/python/calibration/btl/bank_icr_hard_min_calibration.py"
+      ],
+      "config_parameters": [
+        "BANK_ICR_HARD_MIN"
+      ],
+      "parameter_changes": [
+        {
+          "config_parameter": "BANK_ICR_HARD_MIN",
+          "dataset_source": null
+        }
+      ],
+      "validation": {
+        "status": "complete",
+        "income_diff_pct": null,
+        "housing_wealth_diff_pct": null,
+        "financial_wealth_diff_pct": null,
+        "note": "Tracked 2024 validation summary regenerated on 2026-04-17T17:30:35Z after promoting the public-proxy BANK_ICR_HARD_MIN recalibration to 1.25 in v4.10. overallCompositeLoss=0.601011 versus v4.9=0.597213 (delta +0.003799). Required metrics passing: Advances to FTB, House Price Growth, Interest Rate Spread, Income Distribution Realism, and Financial Wealth Distribution Realism. Required metrics warning: HPI Mean. Required metrics failing: Mortgage Approvals, Housing Transactions, Advances to Home Movers, Advances to BTL, Household Debt to Income, House Price to Household Disposable Income, HPI Std, HPI Cycle Period, Owner-Occupier Debt to Income, Rental Yield, and Housing Wealth Distribution Realism. Status changes versus v4.9: none. This release should be treated as a public-proxy BANK_ICR_HARD_MIN refresh that resolves the blocked legacy source note while leaving tracked 2024 validation essentially unchanged versus v4.9. The tracked validation suite does not directly validate the ICR floor; it validates downstream model behavior."
+      },
+      "method_variations": [
+        {
+          "config_parameters": [
+            "BANK_ICR_HARD_MIN"
+          ],
+          "improvement_summary": "Replaced the unresolved legacy BANK_ICR_HARD_MIN = 1.2 note with a retained public-lender proxy floor of 1.25 from Paragon's 2024 criteria.",
+          "why_changed": "To move BANK_ICR_HARD_MIN onto a defensible 2024 lender-side source without pretending that the available public evidence is a weighted market-wide estimate, while keeping the effective live floor at max(1.25, 1.2) = 1.25 because CENTRAL_BANK_ICR_HARD_MIN remains unchanged.",
+          "method_chosen": "literal_standard_floor_125 = minimum retained Paragon 2024 decision threshold across 1.25, 1.25, 1.30, 1.30, 1.40, 1.40, 1.45, 1.45; rejected alternatives: stress_mapped_floor = 1.22 and cross_segment_mean = 1.35; UK Finance Q1-Q4 2024 ICRs = 1.91, 1.96, 1.95, 2.01 retained as context only.",
+          "decision_logic": "Objective=direct method justification; Why=the literal 125% lender floor is the least assumption-heavy semantic match to the model's hard BTL underwriting rule once the mismatched CHL/CMI file is excluded and UK Finance outcomes are treated as context only; Tradeoff=the promoted value is a public proxy rather than a weighted market-wide threshold, and the stressed-rate versus live-rate mismatch remains a documented model limitation."
+        }
+      ]
+    },
+    {
+      "version_id": "v4.11",
+      "snapshot_folder": "v4.11",
+      "validation_dataset": "r8",
+      "description": "Replaced DATA_AGE_DISTRIBUTION with the FRS 2023-24 weighted HRP age distribution using the populated hhageGR4 field after hhagegrp was anonymized in househol.csv, with the 75+ tail split uniformly into 75-80, 80-85, and 85-95.",
+      "updated_data_sources": [
+        "frs"
+      ],
+      "calibration_files": [
+        "scripts/python/calibration/frs/age_dist.py"
+      ],
+      "config_parameters": [
+        "DATA_AGE_DISTRIBUTION"
+      ],
+      "parameter_changes": [
+        {
+          "config_parameter": "DATA_AGE_DISTRIBUTION",
+          "dataset_source": "src/main/resources/Age15-FRS-2023-24-Weighted.csv"
+        }
+      ],
+      "validation": {
+        "status": "complete",
+        "income_diff_pct": null,
+        "housing_wealth_diff_pct": null,
+        "financial_wealth_diff_pct": null,
+        "note": "Tracked 2024 validation summary regenerated on 2026-04-27T16:19:01Z after replacing the WAS R8 age distribution with the FRS 2023-24 weighted HRP age distribution. overallCompositeLoss=0.559981 versus v4.10=0.610391 (delta -0.050410). Required metrics passing: Advances to FTB, House Price Growth, Interest Rate Spread, Income Distribution Realism, and Financial Wealth Distribution Realism. Required metrics warning: Household Debt to Income. Required metrics failing: Mortgage Approvals, Housing Transactions, Advances to Home Movers, Advances to BTL, House Price to Household Disposable Income, HPI Mean, HPI Std, HPI Cycle Period, Owner-Occupier Debt to Income, Rental Yield, and Housing Wealth Distribution Realism. Status changes versus v4.10: Household Debt to Income fail->warn and HPI Mean warn->fail. The FRS household file has hhagegrp anonymized as A in all rows, so v4.11 uses hhageGR4 and uniformly splits its 75+ tail to maintain the requested 15-bin runtime shape."
+      },
+      "method_variations": [
+        {
+          "config_parameters": [
+            "DATA_AGE_DISTRIBUTION"
+          ],
+          "improvement_summary": "Rebased the model HRP age-density file to FRS 2023-24 household data with a 15-bin variable-width output.",
+          "why_changed": "To use a newer household survey window than WAS Round 8 for the demographic age structure while preserving the model's age-density file contract.",
+          "method_chosen": "Weighted FRS hhageGR4 histogram using gross4, with hhagegrp rejected because it is anonymized as A in househol.csv and the hhageGR4 75+ tail split uniformly into 75-80, 80-85, and 85-95.",
+          "decision_logic": "Objective=direct method justification; Why=hhageGR4 is the only populated granular HRP age field in the supplied FRS household file and gross4 is the household grossing weight; Tradeoff=the last three output bins are an explicit uniform tail split from 75+ rather than directly observed 75-79, 80-84, and 85+ bins."
+        }
+      ]
+    },
+    {
+      "version_id": "v4.12",
+      "snapshot_folder": "v4.12",
+      "validation_dataset": "r8",
+      "description": "Recalibrated ESSENTIAL_CONSUMPTION_FRACTION and MAXIMUM_CONSUMPTION_FRACTION from LCFS 2023/24 using corrected weighted-modern thresholds.",
+      "updated_data_sources": [
+        "lcfs"
+      ],
+      "calibration_files": [
+        "scripts/python/calibration/lcfs/consumption_fractions.py"
+      ],
+      "config_parameters": [
+        "ESSENTIAL_CONSUMPTION_FRACTION",
+        "MAXIMUM_CONSUMPTION_FRACTION"
+      ],
+      "parameter_changes": [
+        {
+          "config_parameter": "ESSENTIAL_CONSUMPTION_FRACTION",
+          "dataset_source": "private-datasets/lcfs/2024/dvhh_ukanon_v2_2023.tab"
+        },
+        {
+          "config_parameter": "MAXIMUM_CONSUMPTION_FRACTION",
+          "dataset_source": "private-datasets/lcfs/2024/dvhh_ukanon_v2_2023.tab"
+        }
+      ],
+      "validation": {
+        "status": "complete",
+        "income_diff_pct": null,
+        "housing_wealth_diff_pct": null,
+        "financial_wealth_diff_pct": null,
+        "note": "Tracked 2024 validation summary regenerated on 2026-04-28T13:12:10Z after correcting the LCFS 2023/24 weighted-modern thresholds and recalibrating ESSENTIAL_CONSUMPTION_FRACTION to 0.6510123541 and MAXIMUM_CONSUMPTION_FRACTION to 0.1964658008. ESSENTIAL_CONSUMPTION_FRACTION uses annual-weighted median p600t / p344p for p344p between 520 and 640 weekly; MAXIMUM_CONSUMPTION_FRACTION uses the annual-weighted 99th percentile p600t / (12 * p344p) for p344p * 52 > 7400. overallCompositeLoss=0.580818 versus v4.11=0.559981 (delta +0.020837), and versus the earlier v4.12 LCFS note=0.586644 (delta -0.005826). Required metrics passing: Advances to FTB, House Price Growth, Interest Rate Spread, Income Distribution Realism, and Financial Wealth Distribution Realism. Required metrics warning: Household Debt to Income. Required metrics failing: Mortgage Approvals, Housing Transactions, Advances to Home Movers, Advances to BTL, House Price to Household Disposable Income, HPI Mean, HPI Std, HPI Cycle Period, Owner-Occupier Debt to Income, Rental Yield, and Housing Wealth Distribution Realism. Status changes versus the earlier v4.12 note: Household Debt to Income fail->warn. The correction improves the promoted LCFS threshold alignment and validation loss relative to the earlier v4.12 calibration while remaining worse than v4.11 overall."
+      },
+      "method_variations": [
+        {
+          "config_parameters": [
+            "ESSENTIAL_CONSUMPTION_FRACTION",
+            "MAXIMUM_CONSUMPTION_FRACTION"
+          ],
+          "improvement_summary": "Rebased essential and maximum consumption fractions to LCFS 2023/24 weighted-modern estimates with corrected thresholds.",
+          "why_changed": "To refresh household consumption assumptions with post-2020 LCFS evidence while preserving explicit historical reproduction diagnostics.",
+          "method_chosen": "weighted-modern LCFS 2023/24 method using weighta annual weights, p344p gross normal weekly household income, and p600t all-person total consumption expenditure. ESSENTIAL_CONSUMPTION_FRACTION uses the annual-weighted median p600t / p344p for households with p344p between 520 and 640 weekly; MAXIMUM_CONSUMPTION_FRACTION uses the annual-weighted 99th percentile p600t / (12 * p344p) for households with p344p * 52 > 7400.",
+          "decision_logic": "Objective=post-2020 evidence refresh with explicit historical reproduction; Why=the promoted method uses the 2023/24 LCFS household weight, gross weekly income, and all-person total-consumption fields directly, with the essential-consumption weekly income band aligned to 520-640 and the maximum-consumption floor aligned to 7400 from 2024/25 income-support reasoning; Tradeoff=tracked 2024 validation remains worse than v4.11, but improves versus the earlier v4.12 LCFS note and restores Household Debt to Income from fail to warn while preserving transparent-literal and legacy-match diagnostics on their historical thresholds."
+        }
+      ]
+    },
+    {
+      "version_id": "v4.13",
+      "snapshot_folder": "v4.13",
+      "validation_dataset": "r8",
+      "description": "Corrected GOVERNMENT_MONTHLY_INCOME_SUPPORT to the 2024/25 GOV.UK Income Support couple rate and converted the weekly source rate to a calendar-month equivalent.",
+      "updated_data_sources": [
+        "gov"
+      ],
+      "calibration_files": [
+        "scripts/python/calibration/official/gov_income_support_2024.py"
+      ],
+      "config_parameters": [
+        "GOVERNMENT_MONTHLY_INCOME_SUPPORT"
+      ],
+      "parameter_changes": [
+        {
+          "config_parameter": "GOVERNMENT_MONTHLY_INCOME_SUPPORT",
+          "dataset_source": "input-data-versions/calibration-evidence/gov-income-support-v4.13/benefit-and-pension-rates-2024-to-2025.html"
+        }
+      ],
+      "validation": {
+        "status": "complete",
+        "income_diff_pct": null,
+        "housing_wealth_diff_pct": null,
+        "financial_wealth_diff_pct": null,
+        "note": "Tracked 2024 validation summary generated on 2026-04-28T13:33:53Z after recalibrating GOVERNMENT_MONTHLY_INCOME_SUPPORT to 616.4166666667 from the downloaded GOV.UK 2024/25 Income Support personal allowance for a couple, both 18 or over. The source weekly rate is 142.25; v4.13 uses 142.25 * 52 / 12 instead of the old four-week-month convention because the model stores this as a monthly value and annualizes it by multiplying by 12. overallCompositeLoss=0.566435 versus v4.12=0.580818 (delta -0.014383). Required metrics passing: Advances to FTB, House Price Growth, Interest Rate Spread, Income Distribution Realism, and Financial Wealth Distribution Realism. Required metrics warning: none. Required metrics failing: Mortgage Approvals, Housing Transactions, Advances to Home Movers, Advances to BTL, Household Debt to Income, House Price to Household Disposable Income, HPI Mean, HPI Std, HPI Cycle Period, Owner-Occupier Debt to Income, Rental Yield, and Housing Wealth Distribution Realism. Status changes versus v4.12: Household Debt to Income warn->fail. The change improves source-year accuracy and overall validation loss, while documenting the Household Debt to Income regression caused by the higher calendar-month support floor."
+      },
+      "method_variations": [
+        {
+          "config_parameters": [
+            "GOVERNMENT_MONTHLY_INCOME_SUPPORT"
+          ],
+          "improvement_summary": "Replaced the 2025/26 four-week-month support value with the 2024/25 weekly Income Support couple rate converted to a calendar-month equivalent.",
+          "why_changed": "To align the 2024 calibration snapshot with the 2024/25 policy source and preserve the annual support floor implied by 52 weekly payments when the model later multiplies the monthly value by 12.",
+          "method_chosen": "Downloaded GOV.UK 2024/25 benefit-rates HTML, Income Support section, personal allowances row 'Both 18 or over', Rates 2024/25 = 142.25; selected monthly scalar = 142.25 * 52 / 12 = 616.4166666667.",
+          "decision_logic": "Objective=direct source-year correction and unit consistency; Why=the calendar-month conversion preserves the official annual entitlement in the model's monthly input, whereas multiplying by four undercounts annual support by treating a year as 48 weeks; Tradeoff=Household Debt to Income moves from warn to fail even though overallCompositeLoss improves versus v4.12."
+        }
+      ]
+    },
+    {
+      "version_id": "v4.14",
+      "snapshot_folder": "v4.14",
+      "validation_dataset": "r8",
+      "description": "Replaced DATA_INCOME_GIVEN_AGE with an FRS 2023-24 weighted household gross non-rent income by HRP age joint distribution.",
+      "updated_data_sources": [
+        "frs"
+      ],
+      "calibration_files": [
+        "scripts/python/calibration/frs/income_age_joint_dist.py"
+      ],
+      "config_parameters": [
+        "DATA_INCOME_GIVEN_AGE"
+      ],
+      "parameter_changes": [
+        {
+          "config_parameter": "DATA_INCOME_GIVEN_AGE",
+          "dataset_source": "private-datasets/frs/23-24/househol.csv"
+        }
+      ],
+      "validation": {
+        "status": "complete",
+        "income_diff_pct": null,
+        "housing_wealth_diff_pct": null,
+        "financial_wealth_diff_pct": null,
+        "note": "Tracked 2024 validation summary generated on 2026-04-28T14:47:51Z after replacing DATA_INCOME_GIVEN_AGE with the FRS 2023-24 weighted household gross non-rent income by HRP age joint distribution using the WAS income-age method adapted to FRS. The calibration validated dictionary contracts for hhagegrp, hhageGR4, hhinc, SUBLET, SUBRENT, and gross4, selected hhageGR4 because hhagegrp is anonymized/unusable in househol.csv, derived weekly gross_non_rent_income as hhinc minus rental_income_for_derivation, coerced 16704 non-subletter rows with SUBLET == 2 to zero rental income, required valid non-negative SUBRENT only for the 50 subletter rows with SUBLET == 1, retained 16326 rows after dropping 95 non-positive derived-income rows and 333 rows through 1% lower/upper annual-income trimming, annualized derived weekly income with *52, and wrote row-normalized log-income probabilities for FRS age bins 16-20 through 85-95. No empty age-bin fallback was needed. overallCompositeLoss=0.565682 versus v4.13=0.566435 (delta -0.000753) and versus the earlier sparse SUBRENT-filtered result 0.683570 (delta -0.117889). Required metrics passing: Advances to FTB, House Price Growth, Interest Rate Spread, Income Distribution Realism, and Financial Wealth Distribution Realism. Required metrics warning: Household Debt to Income. Required metrics failing: Mortgage Approvals, Housing Transactions, Advances to Home Movers, Advances to BTL, House Price to Household Disposable Income, HPI Mean, HPI Std, HPI Cycle Period, Owner-Occupier Debt to Income, Rental Yield, and Housing Wealth Distribution Realism. Status changes versus v4.13: Household Debt to Income changed from fail to warn; no required metric changed between pass and fail. Tradeoff: the method better aligns the file with gross non-rent income semantics and corrects the non-subletter SUBRENT not-applicable encoding, while Income Distribution Realism JSD remains worse than v4.13 but still passes."
+      },
+      "method_variations": [
+        {
+          "config_parameters": [
+            "DATA_INCOME_GIVEN_AGE"
+          ],
+          "improvement_summary": "Rebased the model income-given-age file to FRS 2023-24 derived gross non-rent income with FRS-aligned age bins and WAS-style income filtering.",
+          "why_changed": "To align the household income-age input with the model's gross non-rent income semantics, a newer household survey year, the FRS age source already used for DATA_AGE_DISTRIBUTION, and the existing WAS income-age calibration method.",
+          "method_chosen": "Weighted FRS gross_non_rent_income histogram conditional on FRS HRP age bins using gross4 weights; gross_non_rent_income is derived as hhinc - rental_income_for_derivation before filtering. hhagegrp is preferred when populated, but the supplied househol.csv has hhagegrp anonymized as A, so the script reuses the age_dist.py fallback to hhageGR4 and splits the 75+ source tail into 75-80, 80-85, and 85-95. SUBLET == 2 rows use rental income 0.0 because SUBRENT is not applicable; SUBLET == 1 rows require valid non-negative numeric SUBRENT. Positive derived weekly income is annualized with *52, trimmed by the WAS 1% lower/upper income-tail rule, logged, and histogrammed into 25 equal-width log-income bins.",
+          "decision_logic": "Objective=match the WAS gross non-rent income-age method with FRS data; Why=the model consumes DATA_INCOME_GIVEN_AGE as gross non-rent/employment-style income, WAS derives non-rent income before filtering, and FRS encodes non-subletter SUBRENT as not applicable; Tradeoff=overallCompositeLoss slightly improves versus v4.13 and the sparse SUBRENT-filtered artifact is avoided, but Income Distribution Realism JSD remains worse than v4.13 while still passing."
+        }
+      ]
+    },
+    {
+      "version_id": "v4.14o",
+      "snapshot_folder": "v4.14o",
+      "validation_dataset": "r8",
+      "description": "Output-calibrated BTL_PROBABILITY_MULTIPLIER against the weighted WAS R8 positive-gross-rental-income prevalence target while leaving DATA_BTL_PROBABILITY unchanged.",
+      "updated_data_sources": [
+        "was"
+      ],
+      "calibration_files": [
+        "scripts/python/calibration/output/btl_probability_multiplier.py"
+      ],
+      "config_parameters": [
+        "BTL_PROBABILITY_MULTIPLIER"
+      ],
+      "parameter_changes": [
+        {
+          "config_parameter": "BTL_PROBABILITY_MULTIPLIER",
+          "dataset_source": "input-data-versions/calibration-evidence/output-btl-probability-multiplier-v4.14o/BtlProbabilityMultiplierCalibrationSummary.json"
+        }
+      ],
+      "validation": {
+        "status": "complete",
+        "income_diff_pct": null,
+        "housing_wealth_diff_pct": null,
+        "financial_wealth_diff_pct": null,
+        "note": "Tracked 2024 validation summary generated on 2026-05-02T14:28:52Z after output-calibrating BTL_PROBABILITY_MULTIPLIER from 1.76 to 0.435. The calibration used script defaults: v4.14 source snapshot, seeds 1..4, 20 workers, N_STEPS=2000, t >= 200, coarse grid 0.05..2.00 by 0.05, fine grid 0.30..0.60 by 0.005 around the 0.45 coarse winner, and the weighted WAS R8 positive-gross-rental-income target 0.0515255103048705. DATA_BTL_PROBABILITY remained unchanged. The expanded search bracketed the target in both stages and selected an interior closest candidate rather than an exact target hit: final calibration mean rental-income-positive share=0.051635, absolute gap=0.000109. Machine-readable searchDiagnostics record targetBracketed=true for coarse and fine, selectedOnLowerBoundary=false, selectedOnUpperBoundary=false, and warnings only for not exactly hitting the target at 1e-12 tolerance. overallCompositeLoss=0.658907 versus v4.14=0.565682 (delta +0.093225). Required metrics passing: Advances to FTB, Advances to BTL, Interest Rate Spread, Income Distribution Realism, and Financial Wealth Distribution Realism. Required metrics warning: none. Required metrics failing: Mortgage Approvals, Housing Transactions, Advances to Home Movers, Household Debt to Income, House Price to Household Disposable Income, House Price Growth, HPI Mean, HPI Std, HPI Cycle Period, Owner-Occupier Debt to Income, Rental Yield, and Housing Wealth Distribution Realism. Status changes versus v4.14: Advances to BTL fail->pass, Household Debt to Income warn->fail, and House Price Growth pass->fail. The change closely matches the BTL prevalence bridge and fixes the Advances to BTL validation status, but worsens the tracked composite validation score."
+      },
+      "method_variations": [
+        {
+          "config_parameters": [
+            "BTL_PROBABILITY_MULTIPLIER"
+          ],
+          "improvement_summary": "Reduced the multiplier from 1.76 to 0.435 through an expanded snapshot-local common-random-number sweep against the weighted WAS R8 rental-income prevalence target.",
+          "why_changed": "To replace the legacy Wave-3-oriented multiplier with an output calibration using the current R8-backed source target requested for v4.14 while keeping DATA_BTL_PROBABILITY explicitly out of scope.",
+          "method_chosen": "BTL-only grid search using model-side share of households with MonthlyGrossRentalIncome > 0, averaged over t >= 200 and seeds 1..4. The script ran 40 coarse candidates from 0.05 to 2.00 and 61 fine candidates from 0.30 to 0.60 at 0.005 precision. Selection used the smallest absolute primary target gap only.",
+          "decision_logic": "Objective=output prevalence bridge; Why=MonthlyGrossRentalIncome > 0 is the closest recorded model observable to the weighted WAS R8 positive-gross-rental-income target; Tradeoff=the expanded search brackets the target and 0.435 nearly matches the prevalence target, with Advances to BTL moving from fail to pass, but the tracked 2024 validation composite worsens versus v4.14 and House Price Growth moves from pass to fail."
+        }
+      ]
+    },
+    {
+      "version_id": "v0o",
+      "snapshot_folder": "v0o",
+      "validation_dataset": "r8",
+      "description": "Output-calibrated BTL_PROBABILITY_MULTIPLIER on the original v0 snapshot against the weighted WAS R8 positive-gross-rental-income prevalence target.",
+      "updated_data_sources": [
+        "was"
+      ],
+      "calibration_files": [
+        "scripts/python/calibration/output/btl_probability_multiplier.py"
+      ],
+      "config_parameters": [
+        "BTL_PROBABILITY_MULTIPLIER"
+      ],
+      "parameter_changes": [
+        {
+          "config_parameter": "BTL_PROBABILITY_MULTIPLIER",
+          "dataset_source": "input-data-versions/calibration-evidence/output-btl-probability-multiplier-v0o/BtlProbabilityMultiplierCalibrationSummary.json"
+        }
+      ],
+      "validation": {
+        "status": "complete",
+        "income_diff_pct": null,
+        "housing_wealth_diff_pct": null,
+        "financial_wealth_diff_pct": null,
+        "note": "Tracked 2024 validation summary generated on 2026-05-03T09:51:13Z after output-calibrating BTL_PROBABILITY_MULTIPLIER from 1.76 to 1.63 on the original v0 snapshot. The calibration used source snapshot v0, seeds 1..4, 20 workers, N_STEPS=2000, t >= 200, coarse grid 0.05..2.00 by 0.05, fine grid 1.50..1.80 by 0.005 around the 1.65 coarse winner, and the weighted WAS R8 positive-gross-rental-income target 0.0752616555661275. The expanded search bracketed the target in both stages and selected an interior closest candidate: final calibration mean rental-income-positive share=0.075122, absolute gap=0.000140. overallCompositeLoss=0.716773 versus v0=0.710294 (delta +0.006478). Required metrics passing: House Price to Household Disposable Income, House Price Growth, HPI Mean, HPI Cycle Period, Income Distribution Realism, and Financial Wealth Distribution Realism. Required metrics warning: none. Required metrics failing: Mortgage Approvals, Housing Transactions, Advances to FTB, Advances to Home Movers, Advances to BTL, Household Debt to Income, HPI Std, Owner-Occupier Debt to Income, Rental Yield, Interest Rate Spread, and Housing Wealth Distribution Realism. Status changes versus v0: Housing Transactions warn->fail and HPI Mean warn->pass. The change closely matches the BTL prevalence bridge but slightly worsens the tracked 2024 composite validation score."
+      },
+      "method_variations": [
+        {
+          "config_parameters": [
+            "BTL_PROBABILITY_MULTIPLIER"
+          ],
+          "improvement_summary": "Reduced the original snapshot multiplier from 1.76 to 1.63 through an expanded snapshot-local common-random-number sweep against the weighted WAS R8 rental-income prevalence target.",
+          "why_changed": "To create a v0-derived output-calibrated bridge that keeps the original input-data file set while matching the modern WAS R8 positive-gross-rental-income prevalence target more closely.",
+          "method_chosen": "BTL-only grid search using model-side share of households with MonthlyGrossRentalIncome > 0, averaged over t >= 200 and seeds 1..4. The script ran 40 coarse candidates from 0.05 to 2.00 and 61 fine candidates from 1.50 to 1.80 at 0.005 precision. Selection used the smallest absolute primary target gap only.",
+          "decision_logic": "Objective=output prevalence bridge; Why=MonthlyGrossRentalIncome > 0 is the closest recorded model observable to the weighted WAS R8 positive-gross-rental-income target; Tradeoff=the selected multiplier nearly matches the prevalence target, but the tracked 2024 validation composite slightly worsens versus v0."
+        }
+      ]
+    },
+    {
+      "version_id": "v0oo",
+      "snapshot_folder": "v0oo",
+      "validation_dataset": "r8",
+      "description": "Applied a four-parameter ESMDA output calibration to v0o using the v0-only 2011 reference validation profile, while publishing the canonical 2024 tracked validation summary.",
+      "updated_data_sources": [
+        "config-only"
+      ],
+      "calibration_files": [
+        "scripts/python/calibration/output/four_parameter_esmda.py"
+      ],
+      "config_parameters": [
+        "PSYCHOLOGICAL_COST_OF_RENTING",
+        "SENSITIVITY_RENT_OR_PURCHASE",
+        "BTL_CHOICE_INTENSITY",
+        "MARKET_AVERAGE_PRICE_DECAY"
+      ],
+      "parameter_changes": [
+        {
+          "config_parameter": "PSYCHOLOGICAL_COST_OF_RENTING",
+          "dataset_source": "input-data-versions/calibration-evidence/output-four-parameter-esmda-v0oo/FourParameterEsmdaCalibrationSummary.json"
+        },
+        {
+          "config_parameter": "SENSITIVITY_RENT_OR_PURCHASE",
+          "dataset_source": "input-data-versions/calibration-evidence/output-four-parameter-esmda-v0oo/FourParameterEsmdaCalibrationSummary.json"
+        },
+        {
+          "config_parameter": "BTL_CHOICE_INTENSITY",
+          "dataset_source": "input-data-versions/calibration-evidence/output-four-parameter-esmda-v0oo/FourParameterEsmdaCalibrationSummary.json"
+        },
+        {
+          "config_parameter": "MARKET_AVERAGE_PRICE_DECAY",
+          "dataset_source": "input-data-versions/calibration-evidence/output-four-parameter-esmda-v0oo/FourParameterEsmdaCalibrationSummary.json"
+        }
+      ],
+      "validation": {
+        "status": "complete",
+        "income_diff_pct": null,
+        "housing_wealth_diff_pct": null,
+        "financial_wealth_diff_pct": null,
+        "note": "Tracked 2024 validation summary generated on 2026-05-03T09:51:13Z after applying the four-parameter ESMDA output calibration to v0o. The calibration used validation-reference-v0-2011 with WAS W3 targets, source snapshot v0o, seeds 1..4, 20 workers, ensemble size 40, 4 assimilation steps, rng seed 20260502, and selected iteration 0 member 30: PSYCHOLOGICAL_COST_OF_RENTING=0.25, SENSITIVITY_RENT_OR_PURCHASE=0.0014, BTL_CHOICE_INTENSITY=100, MARKET_AVERAGE_PRICE_DECAY=0.6. The 2011-profile calibration loss improved from baseline 0.505610 to 0.449527. The canonical tracked 2024 summary has overallCompositeLoss=0.705098 versus v0o=0.716773 (delta -0.011675). Required metrics passing: House Price to Household Disposable Income, House Price Growth, HPI Mean, HPI Cycle Period, Income Distribution Realism, and Financial Wealth Distribution Realism. Required metrics warning: HPI Std. Required metrics failing: Mortgage Approvals, Housing Transactions, Advances to FTB, Advances to Home Movers, Advances to BTL, Household Debt to Income, Owner-Occupier Debt to Income, Rental Yield, Interest Rate Spread, and Housing Wealth Distribution Realism. Status changes versus v0o: HPI Std fail->warn. The change improves both the 2011 calibration objective and the tracked 2024 composite score versus v0o, while remaining a v0-derived reference branch rather than the modern baseline."
+      },
+      "method_variations": [
+        {
+          "config_parameters": [
+            "PSYCHOLOGICAL_COST_OF_RENTING",
+            "SENSITIVITY_RENT_OR_PURCHASE",
+            "BTL_CHOICE_INTENSITY",
+            "MARKET_AVERAGE_PRICE_DECAY"
+          ],
+          "improvement_summary": "Selected a snapped four-parameter output calibration for the v0o branch using the v0-only 2011 reference validation profile.",
+          "why_changed": "To test whether output-calibrating the original-style branch against the 2011 reference profile could reduce reference loss without changing the v0 input-data file set.",
+          "method_chosen": "Four-parameter ESMDA over PSYCHOLOGICAL_COST_OF_RENTING, SENSITIVITY_RENT_OR_PURCHASE, BTL_CHOICE_INTENSITY, and MARKET_AVERAGE_PRICE_DECAY with seeds 1..4, 20 workers, ensemble size 40, 4 assimilation steps, rng seed 20260502, and snapped selected parameters written to v0oo.",
+          "decision_logic": "Objective=target reproduction; Why=the 2011 reference validation profile is the intended target for a v0-derived output calibration branch; Tradeoff=the promoted branch is documented with canonical 2024 tracked validation for dashboard comparability, but it is not a modern input-data baseline."
+        }
+      ]
+    },
+    {
+      "version_id": "v0o1",
+      "snapshot_folder": "v0o1",
+      "validation_dataset": "w3",
+      "description": "Created a W3/2011-only v0-derived stage-1 BTL output calibration branch without overwriting the older R8-labelled v0o artifact.",
+      "updated_data_sources": [
+        "was"
+      ],
+      "calibration_files": [
+        "scripts/python/calibration/output/btl_probability_multiplier.py"
+      ],
+      "config_parameters": [
+        "BTL_PROBABILITY_MULTIPLIER"
+      ],
+      "parameter_changes": [
+        {
+          "config_parameter": "BTL_PROBABILITY_MULTIPLIER",
+          "dataset_source": "input-data-versions/calibration-evidence/output-btl-probability-multiplier-v0o1/BtlProbabilityMultiplierCalibrationSummary.json"
+        }
+      ],
+      "validation": {
+        "status": "complete",
+        "income_diff_pct": null,
+        "housing_wealth_diff_pct": null,
+        "financial_wealth_diff_pct": null,
+        "note": "Tracked 2024 validation summary generated on 2026-05-13 after W3/2011-only BTL output calibration from v0 to v0o1. Calibration used source snapshot v0, seeds 1..8, 20 workers, coarse grid 0.05..2.00 by 0.05, fine grid 1.50..1.80 by 0.005, and target 0.0752616555661275. The target provenance is W3/2011: the rounded 0.0752617 target is documented in input-data-versions/v0/config.properties; full precision is carried from existing v0o calibration evidence because no tracked W3 derivation artifact with more precision is available. Selected BTL_PROBABILITY_MULTIPLIER=1.63, selected model rental-income-positive share=0.075279, absolute gap=0.0000178. The retained 2011 overlay has overallCompositeLoss=0.526481, matching old v0o because the selected multiplier is numerically identical, but v0o1 corrects campaign provenance and uses seeds 1..8 for selection. The tracked 2024 summary is secondary comparability only and has overallCompositeLoss=0.691123. Required 2024 metrics passing: House Price to Household Disposable Income, House Price Growth, HPI Mean, HPI Cycle Period, Income Distribution Realism, and Financial Wealth Distribution Realism. Required 2024 metrics warning: none. Required 2024 metrics failing: Mortgage Approvals, Housing Transactions, Advances to FTB, Advances to Home Movers, Advances to BTL, Household Debt to Income, HPI Std, Owner-Occupier Debt to Income, Rental Yield, Interest Rate Spread, and Housing Wealth Distribution Realism."
+      },
+      "method_variations": [
+        {
+          "config_parameters": [
+            "BTL_PROBABILITY_MULTIPLIER"
+          ],
+          "improvement_summary": "Selected the same interior multiplier as old v0o, but under explicit W3/2011 provenance and seeds 1..8.",
+          "why_changed": "To create a new v0-derived stage-1 branch for a 2011/W3-only recalibration campaign without overwriting v0o.",
+          "method_chosen": "BTL-only snapshot-local grid search using model-side share of households with MonthlyGrossRentalIncome > 0, averaged over t >= 200 and seeds 1..8.",
+          "decision_logic": "Objective=2011/W3 output prevalence bridge; Why=MonthlyGrossRentalIncome > 0 is the closest recorded model observable to the W3 household BTL prevalence target; Tradeoff=the numeric multiplier matches old v0o, so the 2011 overlay does not improve over v0o, but the retained artifact now has correct W3 provenance and a larger seed set."
+        }
+      ]
+    },
+    {
+      "version_id": "v0o2",
+      "snapshot_folder": "v0o2",
+      "validation_dataset": "w3",
+      "description": "Applied a W3/2011-only four-parameter ESMDA plus snapped local-refinement output calibration to v0o1 using the schema-v4 family-aware validation metric.",
+      "updated_data_sources": [
+        "config-only"
+      ],
+      "calibration_files": [
+        "scripts/python/calibration/output/four_parameter_esmda.py"
+      ],
+      "config_parameters": [
+        "PSYCHOLOGICAL_COST_OF_RENTING",
+        "SENSITIVITY_RENT_OR_PURCHASE",
+        "BTL_CHOICE_INTENSITY",
+        "MARKET_AVERAGE_PRICE_DECAY"
+      ],
+      "parameter_changes": [
+        {
+          "config_parameter": "PSYCHOLOGICAL_COST_OF_RENTING",
+          "dataset_source": "input-data-versions/calibration-evidence/output-four-parameter-esmda-v0o2/FourParameterEsmdaCalibrationSummary.json"
+        },
+        {
+          "config_parameter": "SENSITIVITY_RENT_OR_PURCHASE",
+          "dataset_source": "input-data-versions/calibration-evidence/output-four-parameter-esmda-v0o2/FourParameterEsmdaCalibrationSummary.json"
+        },
+        {
+          "config_parameter": "BTL_CHOICE_INTENSITY",
+          "dataset_source": "input-data-versions/calibration-evidence/output-four-parameter-esmda-v0o2/FourParameterEsmdaCalibrationSummary.json"
+        },
+        {
+          "config_parameter": "MARKET_AVERAGE_PRICE_DECAY",
+          "dataset_source": "input-data-versions/calibration-evidence/output-four-parameter-esmda-v0o2/FourParameterEsmdaCalibrationSummary.json"
+        }
+      ],
+      "validation": {
+        "status": "complete",
+        "income_diff_pct": null,
+        "housing_wealth_diff_pct": null,
+        "financial_wealth_diff_pct": null,
+        "note": "Tracked 2024 validation summary generated on 2026-05-13 after W3/2011-only four-parameter output calibration from v0o1 to v0o2. Calibration used validation-reference-v0-2011, validationObjective=family_aware_metric_loss, source snapshot v0o1, seeds 1..8, 20 workers, ensemble size 48, 5 assimilation steps plus the initial prior evaluation, rng seed 20260512, and snapped local refinement over 52 deduplicated practical candidates. BTL_PROBABILITY_MULTIPLIER remained fixed at 1.63 from v0o1. Promoted local candidate 26: PSYCHOLOGICAL_COST_OF_RENTING=0.25, SENSITIVITY_RENT_OR_PURCHASE=0.0016, BTL_CHOICE_INTENSITY=150, MARKET_AVERAGE_PRICE_DECAY=0.64. The retained 2011 overlay improved overallCompositeLoss from v0o1=0.526481 to v0o2=0.457489, with 2011 status counts improving from pass=5/warn=0/fail=12 to pass=8/warn=0/fail=9. Guardrails accepted the lowest-loss local candidate: loss improvement 0.068993, fail count reduced by 3, no hard-boundary parameters, normalized source movement 0.397650, and no guarded strategic metric degradation beyond tolerance. The tracked 2024 summary is secondary comparability only and has overallCompositeLoss=0.652087 versus v0o1=0.691123. Required 2024 metrics passing: House Price to Household Disposable Income, House Price Growth, HPI Mean, HPI Std, HPI Cycle Period, Income Distribution Realism, and Financial Wealth Distribution Realism. Required 2024 metrics warning: Housing Transactions. Required 2024 metrics failing: Mortgage Approvals, Advances to FTB, Advances to Home Movers, Advances to BTL, Household Debt to Income, Owner-Occupier Debt to Income, Rental Yield, Interest Rate Spread, and Housing Wealth Distribution Realism."
+      },
+      "method_variations": [
+        {
+          "config_parameters": [
+            "PSYCHOLOGICAL_COST_OF_RENTING",
+            "SENSITIVITY_RENT_OR_PURCHASE",
+            "BTL_CHOICE_INTENSITY",
+            "MARKET_AVERAGE_PRICE_DECAY"
+          ],
+          "improvement_summary": "Selected a snapped local-refined four-parameter output calibration that reduced the retained 2011/W3 overlay loss to 0.457489.",
+          "why_changed": "To complete the v0-derived W3/2011-only campaign with BTL fixed from v0o1 and the remaining output parameters calibrated under the new family-aware validation metric.",
+          "method_chosen": "Four-parameter ESMDA over PSYCHOLOGICAL_COST_OF_RENTING, SENSITIVITY_RENT_OR_PURCHASE, BTL_CHOICE_INTENSITY, and MARKET_AVERAGE_PRICE_DECAY with seeds 1..8, 20 workers, ensemble size 48, 5 assimilation steps, rng seed 20260512, schema-v4 family-aware metric loss, and a snapped local-refinement pass.",
+          "decision_logic": "Objective=2011/W3 reference reproduction; Why=the campaign target is the v0-only 2011 reference profile and BTL_PROBABILITY_MULTIPLIER already has a separate prevalence stage; Tradeoff=the scaled run is smaller than the attempted 160x6 global pass due to infeasible ETA, but it is larger than old v0oo by seed-run count, uses seeds 1..8, applies local guardrails, and improves both the retained 2011 overlay and secondary 2024 summary."
+        }
+      ]
+    },
+    {
+      "version_id": "v0o3",
+      "snapshot_folder": "v0o3",
+      "validation_dataset": "w3",
+      "description": "Promoted the direct W3/2011 five-parameter ESMDA candidate as the optimised 2011 branch by explicit guardrail override.",
+      "updated_data_sources": [
+        "config-only"
+      ],
+      "calibration_files": [
+        "scripts/python/calibration/output/output_parameter_esmda.py",
+        "scripts/python/calibration/output/four_parameter_esmda.py"
+      ],
+      "config_parameters": [
+        "PSYCHOLOGICAL_COST_OF_RENTING",
+        "SENSITIVITY_RENT_OR_PURCHASE",
+        "BTL_PROBABILITY_MULTIPLIER",
+        "BTL_CHOICE_INTENSITY",
+        "MARKET_AVERAGE_PRICE_DECAY"
+      ],
+      "parameter_changes": [
+        {
+          "config_parameter": "PSYCHOLOGICAL_COST_OF_RENTING",
+          "dataset_source": "input-data-versions/calibration-evidence/output-five-parameter-esmda-v0o3/OutputParameterEsmdaCalibrationSummary.json"
+        },
+        {
+          "config_parameter": "SENSITIVITY_RENT_OR_PURCHASE",
+          "dataset_source": "input-data-versions/calibration-evidence/output-five-parameter-esmda-v0o3/OutputParameterEsmdaCalibrationSummary.json"
+        },
+        {
+          "config_parameter": "BTL_PROBABILITY_MULTIPLIER",
+          "dataset_source": "input-data-versions/calibration-evidence/output-five-parameter-esmda-v0o3/OutputParameterEsmdaCalibrationSummary.json"
+        },
+        {
+          "config_parameter": "BTL_CHOICE_INTENSITY",
+          "dataset_source": "input-data-versions/calibration-evidence/output-five-parameter-esmda-v0o3/OutputParameterEsmdaCalibrationSummary.json"
+        },
+        {
+          "config_parameter": "MARKET_AVERAGE_PRICE_DECAY",
+          "dataset_source": "input-data-versions/calibration-evidence/output-five-parameter-esmda-v0o3/OutputParameterEsmdaCalibrationSummary.json"
+        }
+      ],
+      "validation": {
+        "status": "complete",
+        "income_diff_pct": null,
+        "housing_wealth_diff_pct": null,
+        "financial_wealth_diff_pct": null,
+        "note": "Tracked 2024 validation summary generated on 2026-05-16 after a user-directed guardrail override promoted the best rejected direct five-parameter v0o3 candidate from v0. Calibration used validation-reference-v0-2011, validationObjective=family_aware_metric_loss, source snapshot v0, seeds 1..10, 20 workers, ensemble size 64, 6 assimilation steps plus the initial prior evaluation, rng seed 20260515, N_STEPS=3500, validation window 500..3500, CSV deletion after metric extraction, and snapped local refinement over 99 deduplicated candidates. The promoted candidate is iteration 7 member 20: PSYCHOLOGICAL_COST_OF_RENTING=0.2, SENSITIVITY_RENT_OR_PURCHASE=0.0011, BTL_PROBABILITY_MULTIPLIER=1.13, BTL_CHOICE_INTENSITY=90, MARKET_AVERAGE_PRICE_DECAY=0.68. The automated ESMDA guardrail did not accept any snapped candidate; this candidate was rejected because core_hpiStd metric loss degraded from 0.356917 to 0.949698 in the campaign summary, exceeding the 0.1 strategic-metric degradation tolerance. Canonical 8-seed 2011 overlay overallCompositeLoss is 0.438100 versus v0=0.507967, v0o1=0.528631, and v0o2=0.470721, with 2011 status counts pass=8/warn=2/fail=10. The tracked 2024 summary is secondary comparability only and has overallCompositeLoss=0.655125 versus v0o2=0.622572, with status counts pass=7/warn=1/fail=12."
+      },
+      "method_variations": [
+        {
+          "config_parameters": [
+            "PSYCHOLOGICAL_COST_OF_RENTING",
+            "SENSITIVITY_RENT_OR_PURCHASE",
+            "BTL_PROBABILITY_MULTIPLIER",
+            "BTL_CHOICE_INTENSITY",
+            "MARKET_AVERAGE_PRICE_DECAY"
+          ],
+          "improvement_summary": "Selected the lowest-loss snapped five-parameter candidate for the retained 2011/W3 overlay, reducing canonical 2011 overallCompositeLoss to 0.438100 while explicitly accepting a core_hpiStd guardrail regression.",
+          "why_changed": "To replace v0o2 as the dashboard optimised 2011 branch using the direct five-parameter ESMDA campaign requested for v0o3.",
+          "method_chosen": "Five-parameter ESMDA over PSYCHOLOGICAL_COST_OF_RENTING, SENSITIVITY_RENT_OR_PURCHASE, BTL_PROBABILITY_MULTIPLIER, BTL_CHOICE_INTENSITY, and MARKET_AVERAGE_PRICE_DECAY with seeds 1..10, 20 workers, ensemble size 64, 6 assimilation steps, rng seed 20260515, schema-v4 family-aware metric loss, N_STEPS=3500, validation window 500..3500, and a snapped local-refinement pass.",
+          "decision_logic": "Objective=2011/W3 reference reproduction; Why=the campaign target is the v0-only 2011 reference profile and the user requested replacing v0o2 with the direct five-parameter candidate; Tradeoff=the candidate improves aggregate 2011 overlay loss versus v0o2 but is a manual guardrail override because core_hpiStd materially regressed."
+        }
+      ]
+    },
+    {
+      "version_id": "v0o6",
+      "snapshot_folder": "v0o6",
+      "validation_dataset": "w3",
+      "description": "Manually promoted the exact raw v0o3 five-parameter ES-MDA iteration 1 member 59 from v0.",
+      "updated_data_sources": [
+        "output-calibration"
+      ],
+      "calibration_files": [
+        "scripts/python/calibration/output/output_parameter_esmda.py",
+        "scripts/python/calibration/output/four_parameter_esmda.py"
+      ],
+      "config_parameters": [
+        "PSYCHOLOGICAL_COST_OF_RENTING",
+        "SENSITIVITY_RENT_OR_PURCHASE",
+        "BTL_PROBABILITY_MULTIPLIER",
+        "BTL_CHOICE_INTENSITY",
+        "MARKET_AVERAGE_PRICE_DECAY"
+      ],
+      "parameter_changes": [
+        {
+          "config_parameter": "PSYCHOLOGICAL_COST_OF_RENTING",
+          "dataset_source": "input-data-versions/calibration-evidence/output-five-parameter-esmda-v0o6/ManualPromotionOverride.md"
+        },
+        {
+          "config_parameter": "SENSITIVITY_RENT_OR_PURCHASE",
+          "dataset_source": "input-data-versions/calibration-evidence/output-five-parameter-esmda-v0o6/ManualPromotionOverride.md"
+        },
+        {
+          "config_parameter": "BTL_PROBABILITY_MULTIPLIER",
+          "dataset_source": "input-data-versions/calibration-evidence/output-five-parameter-esmda-v0o6/ManualPromotionOverride.md"
+        },
+        {
+          "config_parameter": "BTL_CHOICE_INTENSITY",
+          "dataset_source": "input-data-versions/calibration-evidence/output-five-parameter-esmda-v0o6/ManualPromotionOverride.md"
+        },
+        {
+          "config_parameter": "MARKET_AVERAGE_PRICE_DECAY",
+          "dataset_source": "input-data-versions/calibration-evidence/output-five-parameter-esmda-v0o6/ManualPromotionOverride.md"
+        }
+      ],
+      "validation": {
+        "status": "complete",
+        "income_diff_pct": null,
+        "housing_wealth_diff_pct": null,
+        "financial_wealth_diff_pct": null,
+        "note": "Generated with seeds 1..10, N_STEPS=3500, validation window 500..3500, and validation-reference-v0-2011 overlay. The promoted candidate is v0o3 campaign iteration 1 member 59 with exact raw cached parameters: PSYCHOLOGICAL_COST_OF_RENTING=0.44043118640535517, SENSITIVITY_RENT_OR_PURCHASE=0.0007341104261340001, BTL_PROBABILITY_MULTIPLIER=2.106407975979989, BTL_CHOICE_INTENSITY=106.05000372010099, and MARKET_AVERAGE_PRICE_DECAY=0.5958665034502091. Rescored 2011 reference overallCompositeLoss is 0.535060 versus v0=0.565225 (delta -0.030165, -5.34%). HPI metric-loss deltas versus v0 are core_hpiMean=+0.073096, core_hpiStd=-0.180235, and core_hpiCyclePeriod=-0.371450. The tracked 2024 summary is secondary comparability only and has overallCompositeLoss=0.724584."
+      },
+      "method_variations": [
+        {
+          "config_parameters": [
+            "PSYCHOLOGICAL_COST_OF_RENTING",
+            "SENSITIVITY_RENT_OR_PURCHASE",
+            "BTL_PROBABILITY_MULTIPLIER",
+            "BTL_CHOICE_INTENSITY",
+            "MARKET_AVERAGE_PRICE_DECAY"
+          ],
+          "improvement_summary": "Reduced the 10-seed 2011 reference overallCompositeLoss versus v0 while improving HPI standard-deviation and cycle-period losses.",
+          "why_changed": "To promote the best cached candidate found by the direct v0-family scan that lowered aggregate 2011 reference loss and the requested HPI std/cycle-period losses.",
+          "method_chosen": "Manual promotion of v0o3 campaign iteration 1 member 59 using exact raw member parameters, followed by a fresh 10-seed N_STEPS=3500 validation over window 500..3500.",
+          "decision_logic": "Objective=2011/W3 reference validation loss reduction; Why=the selected member improves aggregate 2011 loss, core_hpiStd loss, and core_hpiCyclePeriod loss versus v0; Tradeoff=core_hpiMean loss worsens, so this should be described as validation-loss evidence rather than a broad model-output improvement."
+        }
+      ]
+    },
+    {
+      "version_id": "v0o7",
+      "snapshot_folder": "v0o7",
+      "validation_dataset": "w3",
+      "description": "TuRBO-1 five-parameter output calibration from v0 using the v0-family 2011 reference objective.",
+      "updated_data_sources": [
+        "output-calibration"
+      ],
+      "calibration_files": [
+        "scripts/python/calibration/output/output_parameter_turbo.py"
+      ],
+      "config_parameters": [
+        "PSYCHOLOGICAL_COST_OF_RENTING",
+        "SENSITIVITY_RENT_OR_PURCHASE",
+        "BTL_PROBABILITY_MULTIPLIER",
+        "BTL_CHOICE_INTENSITY",
+        "MARKET_AVERAGE_PRICE_DECAY"
+      ],
+      "parameter_changes": [
+        {
+          "config_parameter": "PSYCHOLOGICAL_COST_OF_RENTING",
+          "dataset_source": "input-data-versions/calibration-evidence/output-five-parameter-turbo-v0o7/OutputParameterTurboCalibrationSummary.json"
+        },
+        {
+          "config_parameter": "SENSITIVITY_RENT_OR_PURCHASE",
+          "dataset_source": "input-data-versions/calibration-evidence/output-five-parameter-turbo-v0o7/OutputParameterTurboCalibrationSummary.json"
+        },
+        {
+          "config_parameter": "BTL_PROBABILITY_MULTIPLIER",
+          "dataset_source": "input-data-versions/calibration-evidence/output-five-parameter-turbo-v0o7/OutputParameterTurboCalibrationSummary.json"
+        },
+        {
+          "config_parameter": "BTL_CHOICE_INTENSITY",
+          "dataset_source": "input-data-versions/calibration-evidence/output-five-parameter-turbo-v0o7/OutputParameterTurboCalibrationSummary.json"
+        },
+        {
+          "config_parameter": "MARKET_AVERAGE_PRICE_DECAY",
+          "dataset_source": "input-data-versions/calibration-evidence/output-five-parameter-turbo-v0o7/OutputParameterTurboCalibrationSummary.json"
+        }
+      ],
+      "validation": {
+        "status": "complete",
+        "income_diff_pct": null,
+        "housing_wealth_diff_pct": null,
+        "financial_wealth_diff_pct": null,
+        "note": "Tracked 2024 validation summary generated on 2026-05-25 after TuRBO-1 promoted local-refinement candidate iteration 28 member 108 from v0. Selected parameters are PSYCHOLOGICAL_COST_OF_RENTING=0.4, SENSITIVITY_RENT_OR_PURCHASE=0.0013, BTL_PROBABILITY_MULTIPLIER=1.825, BTL_CHOICE_INTENSITY=130, and MARKET_AVERAGE_PRICE_DECAY=0.54. The 10-seed 2011 reference overlay over window 500..3500 has overallCompositeLoss=0.521169, improving versus v0=0.565225 and the refreshed v0o2=0.535951. Constrained HPI metric-loss deltas versus v0o2 are core_hpiStd=-0.054964, core_hpiCyclePeriod=-0.128578, and core_hpiMean=+0.107949, so this branch is retained for dashboard comparison but is not recommended as an improved model branch. The tracked 2024 summary is secondary comparability only and has overallCompositeLoss=0.723279 with status counts pass=5/warn=1/fail=14."
+      },
+      "method_variations": [
+        {
+          "config_parameters": [
+            "PSYCHOLOGICAL_COST_OF_RENTING",
+            "SENSITIVITY_RENT_OR_PURCHASE",
+            "BTL_PROBABILITY_MULTIPLIER",
+            "BTL_CHOICE_INTENSITY",
+            "MARKET_AVERAGE_PRICE_DECAY"
+          ],
+          "improvement_summary": "TuRBO-1 produced retained v0-family evidence, but the result is not recommended because constrained-HPI comparison did not clear the campaign decision rule.",
+          "why_changed": "To expose the completed v0o7 TuRBO campaign and its 2011/2024 validation results on the dashboard for comparison.",
+          "method_chosen": "TuRBO-1 over transformed five-parameter output-calibration priors with HPI-aware optimizer penalty, followed by snapped local refinement and 2011 plus 2024 validation publication.",
+          "decision_logic": "Objective=2011/W3 reference validation loss reduction; Why=the selected local-refinement candidate improves aggregate 2011 loss versus v0 and v0o2; Tradeoff=core_hpiMean loss worsens versus v0o2, so v0o7 is shown as evidence-only comparison rather than a recommended model improvement."
+        }
+      ]
+    },
+    {
+      "version_id": "v4.14oo",
+      "snapshot_folder": "v4.14oo",
+      "validation_dataset": "r8",
+      "description": "Applied a four-parameter ESMDA output calibration to the current v4.14o baseline against the 2024 validation profile and status-confirmed HPA_YEARS_TO_CHECK as calibrated.",
+      "updated_data_sources": [
+        "config-only"
+      ],
+      "calibration_files": [
+        "scripts/python/calibration/output/four_parameter_esmda.py",
+        "N/A (documentation-only HPA_YEARS_TO_CHECK status correction)"
+      ],
+      "config_parameters": [
+        "PSYCHOLOGICAL_COST_OF_RENTING",
+        "SENSITIVITY_RENT_OR_PURCHASE",
+        "BTL_CHOICE_INTENSITY",
+        "MARKET_AVERAGE_PRICE_DECAY",
+        "HPA_YEARS_TO_CHECK"
+      ],
+      "parameter_changes": [
+        {
+          "config_parameter": "PSYCHOLOGICAL_COST_OF_RENTING",
+          "dataset_source": "input-data-versions/calibration-evidence/output-four-parameter-esmda-v4.14oo/FourParameterEsmdaCalibrationSummary.json"
+        },
+        {
+          "config_parameter": "SENSITIVITY_RENT_OR_PURCHASE",
+          "dataset_source": "input-data-versions/calibration-evidence/output-four-parameter-esmda-v4.14oo/FourParameterEsmdaCalibrationSummary.json"
+        },
+        {
+          "config_parameter": "BTL_CHOICE_INTENSITY",
+          "dataset_source": "input-data-versions/calibration-evidence/output-four-parameter-esmda-v4.14oo/FourParameterEsmdaCalibrationSummary.json"
+        },
+        {
+          "config_parameter": "MARKET_AVERAGE_PRICE_DECAY",
+          "dataset_source": "input-data-versions/calibration-evidence/output-four-parameter-esmda-v4.14oo/FourParameterEsmdaCalibrationSummary.json"
+        },
+        {
+          "config_parameter": "HPA_YEARS_TO_CHECK",
+          "dataset_source": null
+        }
+      ],
+      "validation": {
+        "status": "complete",
+        "income_diff_pct": null,
+        "housing_wealth_diff_pct": null,
+        "financial_wealth_diff_pct": null,
+        "note": "Tracked 2024 validation summary generated on 2026-05-03T09:51:13Z after applying the four-parameter ESMDA output calibration to v4.14o. The calibration used validation-2024 with WAS R8 targets, source snapshot v4.14o, seeds 1..4, 20 workers, ensemble size 40, 4 assimilation steps, rng seed 20260502, and selected iteration 2 member 35: PSYCHOLOGICAL_COST_OF_RENTING=0.25, SENSITIVITY_RENT_OR_PURCHASE=0.00078, BTL_CHOICE_INTENSITY=250, MARKET_AVERAGE_PRICE_DECAY=0.78. The ESMDA calibration loss improved from baseline 0.653469 to 0.552406. The canonical tracked 2024 summary has overallCompositeLoss=0.607765 versus v4.14o=0.658907 (delta -0.051142). Required metrics passing: Advances to FTB, Advances to BTL, Interest Rate Spread, Income Distribution Realism, and Financial Wealth Distribution Realism. Required metrics warning: House Price Growth. Required metrics failing: Mortgage Approvals, Housing Transactions, Advances to Home Movers, Household Debt to Income, House Price to Household Disposable Income, HPI Mean, HPI Std, HPI Cycle Period, Owner-Occupier Debt to Income, Rental Yield, and Housing Wealth Distribution Realism. Status changes versus v4.14o: House Price Growth fail->warn. The change improves the current-baseline tracked 2024 composite score and upgrades House Price Growth to warning, while several required market-level metrics remain outside target bands. Documentation-only recalibration-status correction also marks unchanged HPA_YEARS_TO_CHECK=2 as completed because the current config records it as the robustness-selected setting after pre- and post-full-calibration analysis."
+      },
+      "method_variations": [
+        {
+          "config_parameters": [
+            "PSYCHOLOGICAL_COST_OF_RENTING",
+            "SENSITIVITY_RENT_OR_PURCHASE",
+            "BTL_CHOICE_INTENSITY",
+            "MARKET_AVERAGE_PRICE_DECAY"
+          ],
+          "improvement_summary": "Selected a snapped four-parameter output calibration for the current v4.14o branch using the 2024 validation profile.",
+          "why_changed": "To reduce tracked 2024 validation loss after the v4.14o BTL prevalence bridge using output-calibrated behavioral and price-adjustment parameters that remain in the scoped recalibration set.",
+          "method_chosen": "Four-parameter ESMDA over PSYCHOLOGICAL_COST_OF_RENTING, SENSITIVITY_RENT_OR_PURCHASE, BTL_CHOICE_INTENSITY, and MARKET_AVERAGE_PRICE_DECAY with seeds 1..4, 20 workers, ensemble size 40, 4 assimilation steps, rng seed 20260502, and snapped selected parameters written to v4.14oo.",
+          "decision_logic": "Objective=target reproduction; Why=the 2024 validation profile is the current-baseline target and the selected member reduces both ESMDA calibration loss and the canonical 8-seed tracked composite loss versus v4.14o; Tradeoff=output calibration improves aggregate validation fit but does not resolve all failing market-level metrics."
+        },
+        {
+          "config_parameters": [
+            "HPA_YEARS_TO_CHECK"
+          ],
+          "improvement_summary": "Status-confirmed the unchanged two-year HPA lookback as the calibrated robustness-selected setting.",
+          "why_changed": "To keep the recalibration-status ledgers aligned with the current config, which already documents HPA_YEARS_TO_CHECK=2 as optimal after pre- and post-full-calibration robustness analysis.",
+          "method_chosen": "Documentation-only status correction; no parameter value changed.",
+          "decision_logic": "Objective=stability/robustness; Why=the current config already documents values 1, 2, and 3 as robustness-tested and value 2 as optimal after full model calibration; Tradeoff=this corrects calibration-status bookkeeping without adding new empirical evidence or changing model behavior."
+        }
+      ]
+    },
+    {
+      "version_id": "v4.15",
+      "snapshot_folder": "v4.15",
+      "validation_dataset": "r8",
+      "description": "Recalibrated TENANCY_LENGTH_MIN and TENANCY_LENGTH_MAX from the public EHS 2023-24 rented-sectors Annex Table 2.10 AST tenancy-length distribution.",
+      "updated_data_sources": [
+        "ehs"
+      ],
+      "calibration_files": [
+        "scripts/python/calibration/official/ehs_tenancy_length_2024.py"
+      ],
+      "config_parameters": [
+        "TENANCY_LENGTH_MIN",
+        "TENANCY_LENGTH_MAX"
+      ],
+      "parameter_changes": [
+        {
+          "config_parameter": "TENANCY_LENGTH_MIN",
+          "dataset_source": "input-data-versions/calibration-evidence/ehs-tenancy-length-v4.15/EhsTenancyLengthSummary.json"
+        },
+        {
+          "config_parameter": "TENANCY_LENGTH_MAX",
+          "dataset_source": "input-data-versions/calibration-evidence/ehs-tenancy-length-v4.15/EhsTenancyLengthSummary.json"
+        }
+      ],
+      "validation": {
+        "status": "complete",
+        "income_diff_pct": null,
+        "housing_wealth_diff_pct": null,
+        "financial_wealth_diff_pct": null,
+        "note": "Tracked 2024 validation summary generated on 2026-05-03T15:51:30Z after cloning v4.14 to v4.15 and recalibrating TENANCY_LENGTH_MIN from 12 to 6 and TENANCY_LENGTH_MAX from 24 to 18. The retained public source artifact is input-data-versions/calibration-evidence/ehs-tenancy-length-v4.15/EHS_23-24_Rented_Sectors_Chapter_2_Annex_Tables.ods, downloaded from https://assets.publishing.service.gov.uk/media/6874f2a3730a1bf28e2f9321/EHS_23-24_Rented_Sectors_Chapter_2_Annex_Tables.ods. Source table AT2_10 reports, among private renters with assured shorthold tenancies resident less than 3 years, 23.6% had 6-month initial agreements, 61.3% had 12-month, 3.8% had 18-month, and 11.3% reported other. Because the Java model currently draws tenancy length uniformly between min/max rather than from a multinomial distribution, v4.15 promotes the explicit source support bounds while retaining the full source distribution for audit. overallCompositeLoss=0.631380 versus v4.14=0.565682 (delta +0.065699). Required metrics passing: Advances to FTB, House Price Growth, Interest Rate Spread, Income Distribution Realism, and Financial Wealth Distribution Realism. Required metrics warning: none. Required metrics failing: Mortgage Approvals, Housing Transactions, Advances to Home Movers, Advances to BTL, Household Debt to Income, House Price to Household Disposable Income, HPI Mean, HPI Std, HPI Cycle Period, Owner-Occupier Debt to Income, Rental Yield, and Housing Wealth Distribution Realism. Status changes versus v4.14: Household Debt to Income warn->fail. This release should be treated as an official EHS tenancy-length source refresh that improves input provenance but worsens the tracked composite validation score."
+      },
+      "method_variations": [
+        {
+          "config_parameters": [
+            "TENANCY_LENGTH_MIN",
+            "TENANCY_LENGTH_MAX"
+          ],
+          "improvement_summary": "Rebased rental-contract support bounds to the explicit 6-, 12-, and 18-month AST initial-agreement categories in the public EHS 2023-24 rented-sectors annex table.",
+          "why_changed": "To replace the legacy ARLA 2013 Q4 tenancy-length assumption with newer official EHS evidence for assured shorthold private tenancy agreement lengths.",
+          "method_chosen": "AT2_10 -> assured shorthold column -> private renters resident less than 3 years: 6 months=23.6%, 12 months=61.3%, 18 months=3.8%, other=11.3%; selected MIN=6 and MAX=18 as the explicit empirical month-category support bounds.",
+          "decision_logic": "Objective=direct method justification; Why=the EHS 2023-24 rented-sectors annex table is a newer official tenancy-length source than the legacy ARLA 2013 Q4 assumption and directly reports AST initial agreement lengths; Tradeoff=this improves source currency and auditability, but the current Java model only exposes TENANCY_LENGTH_MIN/MAX and therefore cannot encode the full empirical discrete distribution without a behavioral code change."
+        }
+      ]
+    },
+    {
+      "version_id": "v4.16",
+      "snapshot_folder": "v4.16",
+      "validation_dataset": "r8",
+      "description": "Aligned central-bank owner-occupier LTI soft caps and flow-limit fractions to the Bank of England November 2024 FPC LTI flow-limit recommendation.",
+      "updated_data_sources": [
+        "boe"
+      ],
+      "calibration_files": [
+        "N/A (direct official-policy source alignment)"
+      ],
+      "config_parameters": [
+        "CENTRAL_BANK_LTI_SOFT_MAX_FTB",
+        "CENTRAL_BANK_LTI_SOFT_MAX_HM",
+        "CENTRAL_BANK_LTI_MAX_FRAC_OVER_SOFT_MAX_FTB",
+        "CENTRAL_BANK_LTI_MAX_FRAC_OVER_SOFT_MAX_HM"
+      ],
+      "parameter_changes": [
+        {
+          "config_parameter": "CENTRAL_BANK_LTI_SOFT_MAX_FTB",
+          "dataset_source": "input-data-versions/calibration-evidence/central-bank-lti-soft-max-v4.16/CentralBankLtiSoftMaxSummary.json"
+        },
+        {
+          "config_parameter": "CENTRAL_BANK_LTI_SOFT_MAX_HM",
+          "dataset_source": "input-data-versions/calibration-evidence/central-bank-lti-soft-max-v4.16/CentralBankLtiSoftMaxSummary.json"
+        },
+        {
+          "config_parameter": "CENTRAL_BANK_LTI_MAX_FRAC_OVER_SOFT_MAX_FTB",
+          "dataset_source": "input-data-versions/calibration-evidence/central-bank-lti-soft-max-v4.16/CentralBankLtiSoftMaxSummary.json"
+        },
+        {
+          "config_parameter": "CENTRAL_BANK_LTI_MAX_FRAC_OVER_SOFT_MAX_HM",
+          "dataset_source": "input-data-versions/calibration-evidence/central-bank-lti-soft-max-v4.16/CentralBankLtiSoftMaxSummary.json"
+        }
+      ],
+      "validation": {
+        "status": "complete",
+        "income_diff_pct": null,
+        "housing_wealth_diff_pct": null,
+        "financial_wealth_diff_pct": null,
+        "note": "Tracked 2024 validation summary generated on 2026-05-03T16:41:06Z after cloning v4.15 to v4.16, changing CENTRAL_BANK_LTI_SOFT_MAX_FTB from 5.4 to 4.5 and CENTRAL_BANK_LTI_SOFT_MAX_HM from 5.6 to 4.5, and source-confirming CENTRAL_BANK_LTI_MAX_FRAC_OVER_SOFT_MAX_FTB/HM at 0.15. The retained Bank of England source artifacts are input-data-versions/calibration-evidence/central-bank-lti-soft-max-v4.16/bank-of-england-fpc-record-november-2024.html and input-data-versions/calibration-evidence/central-bank-lti-soft-max-v4.16/fpc-record-november-2024.pdf, downloaded from https://www.bankofengland.co.uk/financial-policy-summary-and-record/2024/november-2024 and https://www.bankofengland.co.uk/-/media/boe/files/financial-policy-summary-and-record/2024/fpc-record-november-2024.pdf. The Bank of England November 2024 FPC Record states that mortgage lenders should not extend more than 15% of total new residential mortgages at LTI ratios at or greater than 4.5. The official policy is aggregate across new residential mortgages; because the model stores FTB and HM parameters separately, v4.16 applies the same source-backed threshold and fraction to both, which uses the existing shared-quota Java path. The November 2024 de minimis threshold update to GBP 150 million annual residential mortgage lending is retained for audit but not encoded because the model has no lender-size threshold parameter. overallCompositeLoss=0.628715 versus v4.15=0.631380 (delta -0.002665). Required metrics passing: Advances to FTB, House Price Growth, Interest Rate Spread, Income Distribution Realism, and Financial Wealth Distribution Realism. Required metrics warning: none. Required metrics failing: Mortgage Approvals, Housing Transactions, Advances to Home Movers, Advances to BTL, Household Debt to Income, House Price to Household Disposable Income, HPI Mean, HPI Std, HPI Cycle Period, Owner-Occupier Debt to Income, Rental Yield, and Housing Wealth Distribution Realism. Status changes versus v4.15: none. This release should be treated as an official central-bank policy source alignment that improves policy fidelity and slightly improves the tracked composite validation score."
+      },
+      "method_variations": [
+        {
+          "config_parameters": [
+            "CENTRAL_BANK_LTI_SOFT_MAX_FTB",
+            "CENTRAL_BANK_LTI_SOFT_MAX_HM",
+            "CENTRAL_BANK_LTI_MAX_FRAC_OVER_SOFT_MAX_FTB",
+            "CENTRAL_BANK_LTI_MAX_FRAC_OVER_SOFT_MAX_HM"
+          ],
+          "improvement_summary": "Replaced the prior non-binding central-bank LTI soft caps with the official 4.5x Bank of England FPC threshold and retained the 15% flow-limit fraction as source-backed policy.",
+          "why_changed": "To align the central-bank owner-occupier LTI policy parameters with the actual 2024 FPC LTI flow-limit recommendation instead of leaving the soft caps equal to the representative-bank hard LTI limits.",
+          "method_chosen": "Direct source promotion from the Bank of England November 2024 FPC Record: paragraph 44 states no more than 15% of total new residential mortgages should be at LTI ratios at or greater than 4.5; selected 4.5 for both FTB and HM soft caps and retained 0.15 for both FTB and HM max-fraction parameters.",
+          "decision_logic": "Objective=direct method justification; Why=the Bank of England November 2024 FPC Record is the official 2024 central-bank policy source and directly states the 4.5 LTI threshold and 15% flow limit; Tradeoff=the model approximates the aggregate FPC recommendation with equal FTB/HM parameters and cannot encode the lender-size de minimis threshold."
+        }
+      ]
+    },
+    {
+      "version_id": "v4.17",
+      "snapshot_folder": "v4.17",
+      "validation_dataset": "r8",
+      "description": "Made the central-bank owner-occupier affordability hard cap explicitly non-binding after the Bank of England FPC withdrew its mortgage-market affordability-test Recommendation.",
+      "updated_data_sources": [
+        "boe"
+      ],
+      "calibration_files": [
+        "N/A (direct official-policy source alignment)"
+      ],
+      "config_parameters": [
+        "CENTRAL_BANK_AFFORDABILITY_HARD_MAX"
+      ],
+      "parameter_changes": [
+        {
+          "config_parameter": "CENTRAL_BANK_AFFORDABILITY_HARD_MAX",
+          "dataset_source": "input-data-versions/calibration-evidence/central-bank-affordability-hard-max-v4.17/CentralBankAffordabilityHardMaxSummary.json"
+        }
+      ],
+      "validation": {
+        "status": "complete",
+        "income_diff_pct": null,
+        "housing_wealth_diff_pct": null,
+        "financial_wealth_diff_pct": null,
+        "note": "Tracked 2024 validation summary generated on 2026-05-03T17:00:01Z after cloning v4.16 to v4.17 and changing CENTRAL_BANK_AFFORDABILITY_HARD_MAX from 0.4 to 0.9999. The retained Bank of England source artifact is input-data-versions/calibration-evidence/central-bank-affordability-hard-max-v4.17/bank-of-england-fpc-withdrawal-affordability-test-2022.html, downloaded from https://www.bankofengland.co.uk/news/2022/june/financial-policy-committee-confirms-withdrawal-of-mortgage-market-affordability-test. The Bank of England June 2022 news release confirms withdrawal of the FPC mortgage-market affordability-test Recommendation effective 2022-08-01, while leaving the LTI flow limit in place and noting that FCA MCOB responsible-lending affordability assessments continue to apply. v4.17 therefore encodes CENTRAL_BANK_AFFORDABILITY_HARD_MAX=0.9999 as a high non-binding sentinel for no separate central-bank hard affordability cap, while retaining BANK_AFFORDABILITY_HARD_MAX=0.4 as the representative-bank underwriting cap. Because Bank.java uses min(BANK_AFFORDABILITY_HARD_MAX, CENTRAL_BANK_AFFORDABILITY_HARD_MAX), the effective affordability cap remains 0.4. overallCompositeLoss=0.628715 versus v4.16=0.628715 (delta +0.000000). Required metrics passing: Advances to FTB, House Price Growth, Interest Rate Spread, Income Distribution Realism, and Financial Wealth Distribution Realism. Required metrics warning: none. Required metrics failing: Mortgage Approvals, Housing Transactions, Advances to Home Movers, Advances to BTL, Household Debt to Income, House Price to Household Disposable Income, HPI Mean, HPI Std, HPI Cycle Period, Owner-Occupier Debt to Income, Rental Yield, and Housing Wealth Distribution Realism. Status changes versus v4.16: none. This release should be treated as an official central-bank policy source alignment that improves policy fidelity without changing the effective representative-bank affordability constraint or tracked validation profile."
+      },
+      "method_variations": [
+        {
+          "config_parameters": [
+            "CENTRAL_BANK_AFFORDABILITY_HARD_MAX"
+          ],
+          "improvement_summary": "Encoded the central-bank affordability hard cap as non-binding rather than duplicating the representative-bank affordability cap.",
+          "why_changed": "To distinguish withdrawal of the central-bank affordability-test Recommendation from the representative-bank underwriting affordability constraint still used by the model.",
+          "method_chosen": "Direct source promotion from the Bank of England June 2022 news release confirming withdrawal of the FPC mortgage-market affordability-test Recommendation effective 2022-08-01; selected 0.9999 as the central-bank non-binding sentinel and retained BANK_AFFORDABILITY_HARD_MAX at 0.4.",
+          "decision_logic": "Objective=direct method justification; Why=the Bank of England June 2022 release directly confirms withdrawal of the FPC mortgage-market affordability-test Recommendation effective 2022-08-01, supporting a non-binding central-bank affordability cap; Tradeoff=0.9999 is a model sentinel rather than an observed affordability threshold, while the representative-bank cap preserves private-bank underwriting behavior."
+        }
+      ]
+    },
+    {
+      "version_id": "v4.18",
+      "snapshot_folder": "v4.18",
+      "validation_dataset": "r8",
+      "description": "Source-confirmed the residual central-bank LTI rolling window and made the central-bank BTL ICR hard floor explicitly non-binding because the FPC has not used its DTI/ICR Direction powers.",
+      "updated_data_sources": [
+        "boe"
+      ],
+      "calibration_files": [
+        "N/A (direct official-policy source alignment)"
+      ],
+      "config_parameters": [
+        "CENTRAL_BANK_LTI_MONTHS_TO_CHECK",
+        "CENTRAL_BANK_ICR_HARD_MIN"
+      ],
+      "parameter_changes": [
+        {
+          "config_parameter": "CENTRAL_BANK_LTI_MONTHS_TO_CHECK",
+          "dataset_source": "input-data-versions/calibration-evidence/central-bank-residual-policy-v4.18/CentralBankResidualPolicySummary.json"
+        },
+        {
+          "config_parameter": "CENTRAL_BANK_ICR_HARD_MIN",
+          "dataset_source": "input-data-versions/calibration-evidence/central-bank-residual-policy-v4.18/CentralBankResidualPolicySummary.json"
+        }
+      ],
+      "validation": {
+        "status": "complete",
+        "income_diff_pct": null,
+        "housing_wealth_diff_pct": null,
+        "financial_wealth_diff_pct": null,
+        "note": "Tracked 2024 validation summary generated on 2026-05-04T14:37:24Z after cloning v4.17 to v4.18, source-confirming CENTRAL_BANK_LTI_MONTHS_TO_CHECK at 12, and changing CENTRAL_BANK_ICR_HARD_MIN from 1.2 to 0.0. The retained residual-policy evidence bundle is input-data-versions/calibration-evidence/central-bank-residual-policy-v4.18/. It references the existing Bank of England November 2024 FPC Record LTI bundle at input-data-versions/calibration-evidence/central-bank-lti-soft-max-v4.16/ and retains the PRA 2017 four-quarter rolling LTI implementation artifact downloaded from https://www.bankofengland.co.uk/prudential-regulation/publication/2016/amendments-to-the-pras-rules-on-loan-to-income-ratios-in-mortgage-lending-november-2016. Four quarters map to 12 monthly model steps. The retained Bank of England 25 September 2024 FPC powers article was downloaded from https://www.bankofengland.co.uk/quarterly-bulletin/2024/2024/the-contribution-of-the-fpc-to-uk-financial-stability and states that the FPC has not yet used its powers of Direction over LTV or DTI/ICR limits for owner-occupier or buy-to-let mortgages. v4.18 therefore encodes CENTRAL_BANK_ICR_HARD_MIN=0.0 as no separate central-bank hard ICR floor, while retaining BANK_ICR_HARD_MIN=1.25 as the representative-bank underwriting floor. Because Bank.java uses max(BANK_ICR_HARD_MIN, CENTRAL_BANK_ICR_HARD_MIN), the effective ICR floor remains 1.25. overallCompositeLoss=0.628715 versus v4.17=0.628715 (delta +0.000000). Required metrics passing: Advances to FTB, House Price Growth, Interest Rate Spread, Income Distribution Realism, and Financial Wealth Distribution Realism. Required metrics warning: none. Required metrics failing: Mortgage Approvals, Housing Transactions, Advances to Home Movers, Advances to BTL, Household Debt to Income, House Price to Household Disposable Income, HPI Mean, HPI Std, HPI Cycle Period, Owner-Occupier Debt to Income, Rental Yield, and Housing Wealth Distribution Realism. Status changes versus v4.17: none. This release should be treated as an official central-bank policy source alignment that improves policy semantics without changing the effective representative-bank ICR constraint or tracked validation profile."
+      },
+      "method_variations": [
+        {
+          "config_parameters": [
+            "CENTRAL_BANK_LTI_MONTHS_TO_CHECK",
+            "CENTRAL_BANK_ICR_HARD_MIN"
+          ],
+          "improvement_summary": "Removed the final residual central-bank policy source-confirmation notes by documenting the 12-month LTI flow window and encoding no separate FPC hard ICR Direction.",
+          "why_changed": "To distinguish active FPC macroprudential policy from model time-step mapping and lender-side BTL underwriting constraints.",
+          "method_chosen": "Direct source alignment: active 2024 BoE LTI policy plus PRA four-quarter rolling implementation mapped to 12 monthly steps; BoE 2024 FPC powers article mapped to CENTRAL_BANK_ICR_HARD_MIN=0.0 because the FPC has not used its DTI/ICR Direction powers; BANK_ICR_HARD_MIN remains 1.25.",
+          "decision_logic": "Objective=direct method justification; Why=the residual central-bank policy keys should distinguish active FPC policy from lender-side underwriting constraints; Tradeoff=CENTRAL_BANK_LTI_MONTHS_TO_CHECK uses a 2017 implementation source to map the active 2024 LTI policy to monthly steps, while CENTRAL_BANK_ICR_HARD_MIN=0.0 is a non-binding model sentinel rather than an observed numeric ICR threshold."
+        }
+      ]
+    },
+    {
+      "version_id": "v4.19",
+      "snapshot_folder": "v4.19",
+      "validation_dataset": "r8",
+      "description": "Recalibrated RENT_GROSS_YIELD from official 2024 ONS PIPR rent levels and HM Land Registry UK HPI average prices, replacing the legacy 2013 literature-backed value.",
+      "updated_data_sources": [
+        "ons",
+        "hmlr"
+      ],
+      "calibration_files": [
+        "scripts/python/calibration/official/rent_gross_yield_2024.py"
+      ],
+      "config_parameters": [
+        "RENT_GROSS_YIELD"
+      ],
+      "parameter_changes": [
+        {
+          "config_parameter": "RENT_GROSS_YIELD",
+          "dataset_source": "input-data-versions/calibration-evidence/rent-gross-yield-v4.19/RentGrossYield2024Summary.json"
+        }
+      ],
+      "validation": {
+        "status": "complete",
+        "income_diff_pct": null,
+        "housing_wealth_diff_pct": null,
+        "financial_wealth_diff_pct": null,
+        "note": "Tracked 2024 validation summary generated on 2026-05-05T09:51:30Z after cloning v4.18 to v4.19 and changing RENT_GROSS_YIELD from 0.05 to 0.0581338503. The retained rent-gross-yield evidence bundle is input-data-versions/calibration-evidence/rent-gross-yield-v4.19/. It contains the downloaded ONS PIPR December 2024 workbook, the downloaded HM Land Registry UK HPI December 2024 full file, the downloaded HM Land Registry Average-prices comparator, and script-derived JSON/CSV evidence. The selected formula is 12 * mean(PIPR Great Britain monthly rent, 2024-01 through 2024-11) / mean(HMLR UK HPI full-file United Kingdom AveragePrice, 2024-01 through 2024-12). The resulting source means are rentMean=1271.1818181818182 and housePriceMean=262397.5833333333, giving unrounded RENT_GROSS_YIELD=0.05813385026036566 and selected config value 0.0581338503. The source bundle documents that UK and Northern Ireland PIPR rent-price levels are unavailable in the requested workbook, so Great Britain is the highest available numeric PIPR rent aggregate. overallCompositeLoss=0.615419 versus v4.18=0.628715 (delta -0.013296). Required metrics passing: Advances to FTB, House Price Growth, Interest Rate Spread, Income Distribution Realism, and Financial Wealth Distribution Realism. Required metrics warning: none. Required metrics failing: Mortgage Approvals, Housing Transactions, Advances to Home Movers, Advances to BTL, Household Debt to Income, House Price to Household Disposable Income, HPI Mean, HPI Std, HPI Cycle Period, Owner-Occupier Debt to Income, Rental Yield, and Housing Wealth Distribution Realism. Status changes versus v4.18: none. The Rental Yield metric remains failing and moves from 5.863053% in v4.18 to 5.781926% in v4.19, still below the UK Finance 2024 target band [6.88, 7.00]. This release should be treated as a source-fidelity recalibration with a modest composite validation improvement, not as a realized rental-yield validation fix."
+      },
+      "method_variations": [
+        {
+          "config_parameters": [
+            "RENT_GROSS_YIELD"
+          ],
+          "improvement_summary": "Replaced the legacy 0.05 rent-gross-yield value with an official 2024 rent-to-price calculation from ONS PIPR and HM Land Registry UK HPI sources.",
+          "why_changed": "To move RENT_GROSS_YIELD from 2013 literature/ARLA evidence to a reproducible 2024 source-backed calculation.",
+          "method_chosen": "Direct source calculation: 12 * mean(PIPR Great Britain monthly rent, January-November 2024) / mean(HM Land Registry UK HPI full-file United Kingdom AveragePrice, January-December 2024). The HMLR Average-prices file is retained as a rejected comparator, and no transaction-volume monthly weighting is applied.",
+          "decision_logic": "Objective=direct method justification; Why=the PIPR/HMLR formula replaces the legacy 2013 literature/ARLA source with official 2024 rent and price levels while documenting the unavailable literal UK rent numerator; Tradeoff=the numerator is Great Britain rather than UK, and the source-fidelity improvement does not directly fix the realized rental-yield validation metric."
+        }
+      ]
+    },
+    {
+      "version_id": "v4.20",
+      "snapshot_folder": "v4.20",
+      "validation_dataset": "r8",
+      "description": "Recalibrated HOUSE_PRICES_SCALE and HOUSE_PRICES_SHAPE from 2024 Land Registry Price Paid Data, replacing the prior 2025 PPD fit to avoid lookahead data in the 2024 baseline.",
+      "updated_data_sources": [
+        "ppd"
+      ],
+      "calibration_files": [
+        "scripts/python/calibration/ppd/house_price_lognormal_fit.py"
+      ],
+      "config_parameters": [
+        "HOUSE_PRICES_SCALE",
+        "HOUSE_PRICES_SHAPE"
+      ],
+      "parameter_changes": [
+        {
+          "config_parameter": "HOUSE_PRICES_SCALE",
+          "dataset_source": "input-data-versions/calibration-evidence/house-prices-v4.20/HousePricesV420Summary.json"
+        },
+        {
+          "config_parameter": "HOUSE_PRICES_SHAPE",
+          "dataset_source": "input-data-versions/calibration-evidence/house-prices-v4.20/HousePricesV420Summary.json"
+        }
+      ],
+      "validation": {
+        "status": "complete",
+        "income_diff_pct": null,
+        "housing_wealth_diff_pct": null,
+        "financial_wealth_diff_pct": null,
+        "note": "Tracked 2024 validation summary generated on 2026-05-12T17:32:42Z after cloning v4.19 to v4.20 and changing HOUSE_PRICES_SCALE from 12.5485368828 to 12.5351947066 and HOUSE_PRICES_SHAPE from 0.6805162153 to 0.7743402838. The retained house-price evidence bundle is input-data-versions/calibration-evidence/house-prices-v4.20/. The existing v4.19 values were reproduced exactly from private-datasets/ppd/pp-2025.csv with the focused status-A population-moment method. v4.20 applies the same method to private-datasets/ppd/pp-2024.csv, using 913,320 valid rows and promoting HOUSE_PRICES_SCALE=12.5351947066 and HOUSE_PRICES_SHAPE=0.7743402838. No raw private PPD rows are retained. overallCompositeLoss=0.604504 versus v4.19=0.583332 (delta +0.021172) under the current validation code. Required metrics passing: Advances to FTB, House Price Growth, Interest Rate Spread, Income Distribution Realism, and Financial Wealth Distribution Realism. Required metrics warning: none. Required metrics failing: Mortgage Approvals, Housing Transactions, Advances to Home Movers, Advances to BTL, Household Debt to Income, House Price to Household Disposable Income, HPI Mean, HPI Std, HPI Cycle Period, Owner-Occupier Debt to Income, Rental Yield, and Housing Wealth Distribution Realism. Status changes versus v4.19: none. This release should be treated as a source-fidelity correction that removes 2025 lookahead data from the 2024 baseline, not as a validation-loss improvement."
+      },
+      "method_variations": [
+        {
+          "config_parameters": [
+            "HOUSE_PRICES_SCALE",
+            "HOUSE_PRICES_SHAPE"
+          ],
+          "improvement_summary": "Replaced the prior 2025 PPD house-price lognormal fit with the same focused status-A population-moment fit on 2024 PPD data.",
+          "why_changed": "To align house-price distribution parameters with the 2024 calibration target year and avoid using 2025 transaction data in the current baseline.",
+          "method_chosen": "Focused status-A lognormal fit with population standard deviation and no trimming, run on private-datasets/ppd/pp-2024.csv.",
+          "decision_logic": "Objective=source fidelity; Why=the 2024 baseline should not depend on 2025 transactions when a full annual 2024 PPD file is available and the existing method reproduces the previous 2025 values exactly; Tradeoff=the tracked 2024 validation composite worsens modestly under the current validation code, with no metric status changes."
+        }
+      ]
+    },
+    {
+      "version_id": "v4.21",
+      "snapshot_folder": "v4.21",
+      "validation_dataset": "r8",
+      "description": "Forced promotion of BUY_SCALE, BUY_EXPONENT, BUY_MU, and BUY_SIGMA to a true 2024-only PSD-raked PPD BUY calibration.",
+      "updated_data_sources": [
+        "psd",
+        "ppd"
+      ],
+      "calibration_files": [
+        "scripts/python/calibration/psd/psd_buy_budget_calibration_v2.py",
+        "scripts/python/helpers/psd/buy_budget_quantile_v2.py"
+      ],
+      "config_parameters": [
+        "BUY_SCALE",
+        "BUY_EXPONENT",
+        "BUY_MU",
+        "BUY_SIGMA"
+      ],
+      "parameter_changes": [
+        {
+          "config_parameter": "BUY_SCALE",
+          "dataset_source": "input-data-versions/calibration-evidence/buy-2024-only-v4.21/PsdBuyBudgetCalibrationV421Summary.json"
+        },
+        {
+          "config_parameter": "BUY_EXPONENT",
+          "dataset_source": "input-data-versions/calibration-evidence/buy-2024-only-v4.21/PsdBuyBudgetCalibrationV421Summary.json"
+        },
+        {
+          "config_parameter": "BUY_MU",
+          "dataset_source": "input-data-versions/calibration-evidence/buy-2024-only-v4.21/PsdBuyBudgetCalibrationV421Summary.json"
+        },
+        {
+          "config_parameter": "BUY_SIGMA",
+          "dataset_source": "input-data-versions/calibration-evidence/buy-2024-only-v4.21/PsdBuyBudgetCalibrationV421Summary.json"
+        }
+      ],
+      "validation": {
+        "status": "complete",
+        "income_diff_pct": null,
+        "housing_wealth_diff_pct": null,
+        "financial_wealth_diff_pct": null,
+        "note": "Tracked 2024 validation summary generated on 2026-05-12T18:56:44Z after cloning v4.20 to v4.21 and changing BUY_SCALE from 7.6238412132 to 4.3957479837, BUY_EXPONENT from 1.0028939531 to 1, BUY_MU remaining 0, and BUY_SIGMA from 0.4326188972 to 0.2. The retained BUY evidence bundle is input-data-versions/calibration-evidence/buy-2024-only-v4.21/. The calibration used PSD 2024 and PPD 2024 only, with source_year_psd=2024, source_year_ppd=2024, ppd_2025_loaded=0, and hard BUY guardrails passing. overallCompositeLoss=0.573917 versus v4.20=0.604504 (delta -0.030588). HPI Mean metricLoss improves from 0.467121 to 0.297321 and status changes fail->warn. HPI Std metricLoss improves from 1.498747 to 0.256135 and status changes fail->warn. HPI Cycle Period metricLoss worsens from 0.537390 to 0.794484 and remains fail. Combined HPI metric loss improves from 2.503258 to 1.347940 (delta -1.155318, -46.152586%). Required metrics passing: Advances to FTB, Household Debt to Income, House Price Growth, Interest Rate Spread, Income Distribution Realism, and Financial Wealth Distribution Realism. Required metrics warning: HPI Mean and HPI Std. Required metrics failing: Mortgage Approvals, Housing Transactions, Advances to Home Movers, Advances to BTL, House Price to Household Disposable Income, HPI Cycle Period, Owner-Occupier Debt to Income, Rental Yield, and Housing Wealth Distribution Realism. Required status changes versus v4.20: Household Debt to Income fail->pass, HPI Mean fail->warn, and HPI Std fail->warn. This release is promoted by explicit request despite failing the stricter all-HPI-component promotion gate because HPI Cycle Period regresses."
+      },
+      "method_variations": [
+        {
+          "config_parameters": [
+            "BUY_SCALE",
+            "BUY_EXPONENT",
+            "BUY_MU",
+            "BUY_SIGMA"
+          ],
+          "improvement_summary": "Replaced the prior pooled/guardrail-failing BUY values with a true 2024-only PSD-raked PPD fit that passes hard BUY calibration guardrails.",
+          "why_changed": "To remove 2025 and pooled-year dependence from the 2024 BUY calibration and normalize BUY_MU to zero while keeping BUY_EXPONENT fixed at the primary 1.0 method setting.",
+          "method_chosen": "2024_only PSD-raked PPD log-quantile fit with status-A PPD 2024, PSD 2024 property-value raking, BUY_MU=0, BUY_EXPONENT=1, BUY_SCALE=4.3957479837, and BUY_SIGMA=0.2.",
+          "decision_logic": "Objective=forced source-year correction; Why=the selected candidate uses only admissible 2024 PSD/PPD sources and passes hard BUY guardrails; Tradeoff=overall and combined HPI validation losses improve versus v4.20, but HPI Cycle Period regresses, so this is not a clean all-HPI-gate model improvement."
+        }
+      ]
+    },
+    {
+      "version_id": "v4.22",
+      "snapshot_folder": "v4.22",
+      "validation_dataset": "r8",
+      "description": "Source-confirmed GOVERNMENT_GENERAL_PERSONAL_ALLOWANCE against the GOV.UK 2024/25 Spring Budget Annex A Personal Allowance table.",
+      "updated_data_sources": [
+        "gov"
+      ],
+      "calibration_files": [
+        "N/A (direct official-policy source confirmation)"
+      ],
+      "config_parameters": [
+        "GOVERNMENT_GENERAL_PERSONAL_ALLOWANCE"
+      ],
+      "parameter_changes": [
+        {
+          "config_parameter": "GOVERNMENT_GENERAL_PERSONAL_ALLOWANCE",
+          "dataset_source": "input-data-versions/calibration-evidence/gov-personal-allowance-v4.22/GovPersonalAllowanceV422Summary.json"
+        }
+      ],
+      "validation": {
+        "status": "complete",
+        "income_diff_pct": null,
+        "housing_wealth_diff_pct": null,
+        "financial_wealth_diff_pct": null,
+        "note": "Tracked 2024 validation summary generated on 2026-05-12T20:11:01Z after cloning v4.21 to v4.22 and correcting GOVERNMENT_GENERAL_PERSONAL_ALLOWANCE provenance from 2025/26 wording to the GOV.UK Spring Budget 2024 Annex A 2024/25 Personal Allowance source. The selected value remains 12570.0 because the official 2024/25 value is unchanged. The retained source artifact is input-data-versions/calibration-evidence/gov-personal-allowance-v4.22/spring-budget-2024-annex-a-rates-and-allowances.html. overallCompositeLoss=0.573917, unchanged from v4.21. Required metrics passing: Advances to FTB, Household Debt to Income, House Price Growth, Interest Rate Spread, Income Distribution Realism, and Financial Wealth Distribution Realism. Required metrics warning: HPI Mean and HPI Std. Required metrics failing: Mortgage Approvals, Housing Transactions, Advances to Home Movers, Advances to BTL, House Price to Household Disposable Income, HPI Cycle Period, Owner-Occupier Debt to Income, Rental Yield, and Housing Wealth Distribution Realism. Status changes versus v4.21: none. This release improves 2024 source-year alignment without changing model behavior."
+      },
+      "method_variations": [
+        {
+          "config_parameters": [
+            "GOVERNMENT_GENERAL_PERSONAL_ALLOWANCE"
+          ],
+          "improvement_summary": "Replaced future-year personal-allowance provenance with a 2024/25 GOV.UK source while keeping the same official value.",
+          "why_changed": "To remove 2025/26 source-year leakage from the 2024 calibration chain.",
+          "method_chosen": "Direct source confirmation from GOV.UK Spring Budget 2024 Annex A Income Tax allowances: Personal allowance for tax year 2024 to 2025 = 12570.",
+          "decision_logic": "Objective=source-year fidelity; Why=the 2024 baseline should cite the 2024/25 policy period even where the value is unchanged; Tradeoff=this improves provenance but does not change simulation output."
+        }
+      ]
+    },
+    {
+      "version_id": "v4.23",
+      "snapshot_folder": "v4.23",
+      "validation_dataset": "r8",
+      "description": "Source-confirmed GOVERNMENT_INCOME_LIMIT_FOR_PERSONAL_ALLOWANCE against the GOV.UK 2024/25 Spring Budget Annex A Personal Allowance income-limit table.",
+      "updated_data_sources": [
+        "gov"
+      ],
+      "calibration_files": [
+        "N/A (direct official-policy source confirmation)"
+      ],
+      "config_parameters": [
+        "GOVERNMENT_INCOME_LIMIT_FOR_PERSONAL_ALLOWANCE"
+      ],
+      "parameter_changes": [
+        {
+          "config_parameter": "GOVERNMENT_INCOME_LIMIT_FOR_PERSONAL_ALLOWANCE",
+          "dataset_source": "input-data-versions/calibration-evidence/gov-personal-allowance-income-limit-v4.23/GovPersonalAllowanceIncomeLimitV423Summary.json"
+        }
+      ],
+      "validation": {
+        "status": "complete",
+        "income_diff_pct": null,
+        "housing_wealth_diff_pct": null,
+        "financial_wealth_diff_pct": null,
+        "note": "Tracked 2024 validation summary generated on 2026-05-12T20:12:19Z after cloning v4.22 to v4.23 and correcting GOVERNMENT_INCOME_LIMIT_FOR_PERSONAL_ALLOWANCE provenance from 2025/26 wording to the GOV.UK Spring Budget 2024 Annex A 2024/25 Income limit for Personal Allowance source. The selected value remains 100000.0 because the official 2024/25 value is unchanged. The retained source artifact is input-data-versions/calibration-evidence/gov-personal-allowance-income-limit-v4.23/spring-budget-2024-annex-a-rates-and-allowances.html. overallCompositeLoss=0.573917, unchanged from v4.22. Required metrics passing: Advances to FTB, Household Debt to Income, House Price Growth, Interest Rate Spread, Income Distribution Realism, and Financial Wealth Distribution Realism. Required metrics warning: HPI Mean and HPI Std. Required metrics failing: Mortgage Approvals, Housing Transactions, Advances to Home Movers, Advances to BTL, House Price to Household Disposable Income, HPI Cycle Period, Owner-Occupier Debt to Income, Rental Yield, and Housing Wealth Distribution Realism. Status changes versus v4.22: none. This release improves 2024 source-year alignment without changing model behavior."
+      },
+      "method_variations": [
+        {
+          "config_parameters": [
+            "GOVERNMENT_INCOME_LIMIT_FOR_PERSONAL_ALLOWANCE"
+          ],
+          "improvement_summary": "Replaced future-year personal-allowance income-limit provenance with a 2024/25 GOV.UK source while keeping the same official value.",
+          "why_changed": "To remove 2025/26 source-year leakage from the 2024 calibration chain.",
+          "method_chosen": "Direct source confirmation from GOV.UK Spring Budget 2024 Annex A Income Tax allowances: Income limit for Personal Allowance for tax year 2024 to 2025 = 100000.",
+          "decision_logic": "Objective=source-year fidelity; Why=the 2024 baseline should cite the 2024/25 policy period even where the value is unchanged; Tradeoff=this improves provenance but does not change simulation output."
+        }
+      ]
+    },
+    {
+      "version_id": "v4.24",
+      "snapshot_folder": "v4.24",
+      "validation_dataset": "r8",
+      "description": "Source-confirmed DATA_TAX_RATES against GOV.UK 2024/25 Income Tax rates and bands for England, Wales, and Northern Ireland.",
+      "updated_data_sources": [
+        "gov"
+      ],
+      "calibration_files": [
+        "N/A (direct official-policy source confirmation)"
+      ],
+      "config_parameters": [
+        "DATA_TAX_RATES"
+      ],
+      "parameter_changes": [
+        {
+          "config_parameter": "DATA_TAX_RATES",
+          "dataset_source": "input-data-versions/calibration-evidence/gov-income-tax-rates-v4.24/GovIncomeTaxRatesV424Summary.json"
+        }
+      ],
+      "validation": {
+        "status": "complete",
+        "income_diff_pct": null,
+        "housing_wealth_diff_pct": null,
+        "financial_wealth_diff_pct": null,
+        "note": "Tracked 2024 validation summary generated on 2026-05-12T20:14:13Z after cloning v4.23 to v4.24 and correcting DATA_TAX_RATES provenance to GOV.UK 2024/25 Income Tax rates and allowances for England, Wales, and Northern Ireland main rates. The selected TaxRates.csv rows remain 0,0.20; 37700,0.40; and 125140,0.45 because the official 2024/25 rows match the prior file. The retained source artifact is input-data-versions/calibration-evidence/gov-income-tax-rates-v4.24/income-tax-rates-and-allowances-current-and-past.html. The current model has one tax table and does not encode separate Scottish Income Tax bands. overallCompositeLoss=0.573917, unchanged from v4.23. Required metrics passing: Advances to FTB, Household Debt to Income, House Price Growth, Interest Rate Spread, Income Distribution Realism, and Financial Wealth Distribution Realism. Required metrics warning: HPI Mean and HPI Std. Required metrics failing: Mortgage Approvals, Housing Transactions, Advances to Home Movers, Advances to BTL, House Price to Household Disposable Income, HPI Cycle Period, Owner-Occupier Debt to Income, Rental Yield, and Housing Wealth Distribution Realism. Status changes versus v4.23: none. This release improves 2024 source-year alignment without changing model behavior."
+      },
+      "method_variations": [
+        {
+          "config_parameters": [
+            "DATA_TAX_RATES"
+          ],
+          "improvement_summary": "Replaced future-year tax-rate provenance with 2024/25 GOV.UK Income Tax rates and allowances while keeping the same England/Wales/Northern Ireland main-rate rows.",
+          "why_changed": "To remove 2025/26 source-year leakage from the 2024 calibration chain.",
+          "method_chosen": "Direct source confirmation from GOV.UK Income Tax rates and allowances for current and previous tax years: taxable-income band starts after Personal Allowance at 0, 37700, and 125140 with rates 20%, 40%, and 45%.",
+          "decision_logic": "Objective=source-year fidelity; Why=the 2024 baseline should cite the 2024/25 policy period even where rows are unchanged; Tradeoff=this improves provenance but retains the existing single-table model limitation for Scotland."
+        }
+      ]
+    },
+    {
+      "version_id": "v4.25",
+      "snapshot_folder": "v4.25",
+      "validation_dataset": "r8",
+      "description": "Recalibrated DATA_NATIONAL_INSURANCE_RATES to official 2024/25 Class 1 employee Category A annual thresholds and rates.",
+      "updated_data_sources": [
+        "gov"
+      ],
+      "calibration_files": [
+        "N/A (direct official-policy source update)"
+      ],
+      "config_parameters": [
+        "DATA_NATIONAL_INSURANCE_RATES"
+      ],
+      "parameter_changes": [
+        {
+          "config_parameter": "DATA_NATIONAL_INSURANCE_RATES",
+          "dataset_source": "input-data-versions/calibration-evidence/gov-ni-class1-employee-v4.25/GovNationalInsuranceRatesV425Summary.json"
+        }
+      ],
+      "validation": {
+        "status": "complete",
+        "income_diff_pct": null,
+        "housing_wealth_diff_pct": null,
+        "financial_wealth_diff_pct": null,
+        "note": "Tracked 2024 validation summary generated on 2026-05-12T20:15:28Z after cloning v4.24 to v4.25 and changing NationalInsuranceRates.csv from 12584,0.12 and 50284,0.02 to official annual 2024/25 Class 1 employee Category A rows 12570,0.08 and 50270,0.02. The retained source artifact is input-data-versions/calibration-evidence/gov-ni-class1-employee-v4.25/rates-and-thresholds-for-employers-2024-to-2025.html, downloaded from https://www.gov.uk/guidance/rates-and-thresholds-for-employers-2024-to-2025. The model applies the NI table to annual income, so v4.25 uses the official annual Primary Threshold and Upper Earnings Limit rather than the prior 52-times-weekly convention. overallCompositeLoss=0.578064 versus v4.24=0.573917 (delta +0.004147). Required metrics passing: Advances to FTB, Household Debt to Income, House Price Growth, Interest Rate Spread, Income Distribution Realism, and Financial Wealth Distribution Realism. Required metrics warning: HPI Mean. Required metrics failing: Mortgage Approvals, Housing Transactions, Advances to Home Movers, Advances to BTL, House Price to Household Disposable Income, HPI Std, HPI Cycle Period, Owner-Occupier Debt to Income, Rental Yield, and Housing Wealth Distribution Realism. Status changes versus v4.24: HPI Std warn->fail. This release improves 2024 policy fidelity by removing stale NI rates, while modestly worsening the tracked validation composite."
+      },
+      "method_variations": [
+        {
+          "config_parameters": [
+            "DATA_NATIONAL_INSURANCE_RATES"
+          ],
+          "improvement_summary": "Replaced stale Class 1 employee NI rows with official 2024/25 annual thresholds and 8%/2% Category A employee rates.",
+          "why_changed": "To align employee National Insurance deductions with the 2024/25 policy period and the model's annual-income table application.",
+          "method_chosen": "Direct source update from GOV.UK Rates and thresholds for employers 2024 to 2025: Primary Threshold 12570 per year, Upper Earnings Limit 50270 per year, Category A employee rates 8% between PT and UEL and 2% above UEL.",
+          "decision_logic": "Objective=source-year fidelity and unit consistency; Why=the prior table retained a stale 12% main rate and 52-times-weekly thresholds while the model consumes annual income; Tradeoff=the tracked 2024 composite worsens modestly and HPI Std moves from warning to failing, but the policy input is more accurate for 2024/25."
+        }
+      ]
+    },
+    {
+      "version_id": "v4.26",
+      "snapshot_folder": "v4.26",
+      "validation_dataset": "r8",
+      "description": "Source-confirmed GOVERNMENT_MONTHLY_INCOME_SUPPORT against a v4.26-local GOV.UK 2024/25 Income Support evidence bundle.",
+      "updated_data_sources": [
+        "gov"
+      ],
+      "calibration_files": [
+        "scripts/python/calibration/official/gov_income_support_2024.py"
+      ],
+      "config_parameters": [
+        "GOVERNMENT_MONTHLY_INCOME_SUPPORT"
+      ],
+      "parameter_changes": [
+        {
+          "config_parameter": "GOVERNMENT_MONTHLY_INCOME_SUPPORT",
+          "dataset_source": "input-data-versions/calibration-evidence/gov-income-support-v4.26/GovIncomeSupportV426Summary.json"
+        }
+      ],
+      "validation": {
+        "status": "complete",
+        "income_diff_pct": null,
+        "housing_wealth_diff_pct": null,
+        "financial_wealth_diff_pct": null,
+        "note": "Tracked 2024 validation summary generated on 2026-05-12T20:17:27Z after cloning v4.25 to v4.26 and source-confirming GOVERNMENT_MONTHLY_INCOME_SUPPORT at 616.4166666667 from a v4.26-local copy of the GOV.UK 2024/25 Income Support evidence. The retained source artifact is input-data-versions/calibration-evidence/gov-income-support-v4.26/benefit-and-pension-rates-2024-to-2025.html. The source weekly rate is 142.25 for Income Support personal allowance, Both 18 or over, Rates 2024/25, and the selected monthly scalar remains 142.25 * 52 / 12 = 616.4166666667. The stale live src/main/resources value 578.6 is not carried into this version chain. overallCompositeLoss=0.578064, unchanged from v4.25. Required metrics passing: Advances to FTB, Household Debt to Income, House Price Growth, Interest Rate Spread, Income Distribution Realism, and Financial Wealth Distribution Realism. Required metrics warning: HPI Mean. Required metrics failing: Mortgage Approvals, Housing Transactions, Advances to Home Movers, Advances to BTL, House Price to Household Disposable Income, HPI Std, HPI Cycle Period, Owner-Occupier Debt to Income, Rental Yield, and Housing Wealth Distribution Realism. Status changes versus v4.25: none. This release improves self-contained provenance for the v4.26 chain without changing model behavior."
+      },
+      "method_variations": [
+        {
+          "config_parameters": [
+            "GOVERNMENT_MONTHLY_INCOME_SUPPORT"
+          ],
+          "improvement_summary": "Retained a v4.26-local 2024/25 GOV.UK Income Support evidence bundle for the already-correct calendar-month support value.",
+          "why_changed": "To make the final sequential government/tax correction self-contained and to avoid silently carrying the stale live runtime value based on four-week-month reasoning.",
+          "method_chosen": "Direct source confirmation from GOV.UK Benefit and pension rates 2024 to 2025: Income Support, Both 18 or over, Rates 2024/25 = 142.25 weekly; selected monthly scalar = 142.25 * 52 / 12 = 616.4166666667.",
+          "decision_logic": "Objective=source-year fidelity and unit consistency; Why=the model annualizes the monthly value by multiplying by 12, so the weekly rate should be converted with 52/12; Tradeoff=this improves self-contained provenance but does not change simulation output relative to v4.25."
+        }
+      ]
+    },
+    {
+      "version_id": "v5.0o1",
+      "snapshot_folder": "v5.0o1",
+      "validation_dataset": "r8",
+      "description": "Manually promoted the best HPI-constrained five-parameter ES-MDA output-calibration member from v4.26.",
+      "updated_data_sources": [
+        "output-calibration"
+      ],
+      "calibration_files": [
+        "scripts/python/calibration/output/output_parameter_esmda.py"
+      ],
+      "config_parameters": [
+        "PSYCHOLOGICAL_COST_OF_RENTING",
+        "SENSITIVITY_RENT_OR_PURCHASE",
+        "BTL_PROBABILITY_MULTIPLIER",
+        "BTL_CHOICE_INTENSITY",
+        "MARKET_AVERAGE_PRICE_DECAY"
+      ],
+      "parameter_changes": [
+        {
+          "config_parameter": "PSYCHOLOGICAL_COST_OF_RENTING",
+          "dataset_source": "input-data-versions/calibration-evidence/output-five-parameter-esmda-v5.0o1/OutputParameterEsmdaCalibrationSummary.json"
+        },
+        {
+          "config_parameter": "SENSITIVITY_RENT_OR_PURCHASE",
+          "dataset_source": "input-data-versions/calibration-evidence/output-five-parameter-esmda-v5.0o1/OutputParameterEsmdaCalibrationSummary.json"
+        },
+        {
+          "config_parameter": "BTL_PROBABILITY_MULTIPLIER",
+          "dataset_source": "input-data-versions/calibration-evidence/output-five-parameter-esmda-v5.0o1/OutputParameterEsmdaCalibrationSummary.json"
+        },
+        {
+          "config_parameter": "BTL_CHOICE_INTENSITY",
+          "dataset_source": "input-data-versions/calibration-evidence/output-five-parameter-esmda-v5.0o1/OutputParameterEsmdaCalibrationSummary.json"
+        },
+        {
+          "config_parameter": "MARKET_AVERAGE_PRICE_DECAY",
+          "dataset_source": "input-data-versions/calibration-evidence/output-five-parameter-esmda-v5.0o1/OutputParameterEsmdaCalibrationSummary.json"
+        }
+      ],
+      "validation": {
+        "status": "complete",
+        "income_diff_pct": null,
+        "housing_wealth_diff_pct": null,
+        "financial_wealth_diff_pct": null,
+        "note": "Tracked 2024 validation summary generated on 2026-05-19T09:21:05Z after manually promoting global ES-MDA iteration 3 member 7 from the five-parameter output calibration of v4.26. The automated snapped local-refinement promotion failed guardrails and had createdOutputVersion=false, so this version is a user-directed override of the HPI-constrained global candidate rather than an automated local-refinement acceptance. Selected parameters are PSYCHOLOGICAL_COST_OF_RENTING=0.25, SENSITIVITY_RENT_OR_PURCHASE=0.0014, BTL_PROBABILITY_MULTIPLIER=1.825, BTL_CHOICE_INTENSITY=100, and MARKET_AVERAGE_PRICE_DECAY=0.5. Campaign loss improved from v4.26=0.574337 to 0.507395 (delta -0.066942, -11.66%) and HPI constrained metric deltas all improved. Tracked 2024 overallCompositeLoss=0.550118 versus current v4.26=0.574337 (delta -0.024220, -4.22%). Required metric status counts changed from pass=6, warn=0, fail=14 to pass=7, warn=0, fail=13."
+      },
+      "method_variations": [
+        {
+          "config_parameters": [
+            "PSYCHOLOGICAL_COST_OF_RENTING",
+            "SENSITIVITY_RENT_OR_PURCHASE",
+            "BTL_PROBABILITY_MULTIPLIER",
+            "BTL_CHOICE_INTENSITY",
+            "MARKET_AVERAGE_PRICE_DECAY"
+          ],
+          "improvement_summary": "Promoted the best HPI-constrained global ES-MDA member after snapped local refinement failed the promotion guardrails.",
+          "why_changed": "To reduce 2024 family-aware validation loss from the v4.26 baseline while improving HPI mean, standard deviation, and cycle-period losses.",
+          "method_chosen": "Five-parameter output ES-MDA with seeds 1..10, 20 workers, ensemble size 32, 4 assimilation steps, N_STEPS=3500, validation window 500..3500, rng seed 20260518, and retained local-refinement diagnostics; manual override selected global iteration 3 member 7.",
+          "decision_logic": "Objective=2024 family-aware validation fit; Why=the selected global candidate materially reduces aggregate campaign loss and improves all HPI constrained metric losses versus v4.26; Tradeoff=the retained evidence must clearly state this is a manual promotion, because the automated snapped local-refinement stage found no promotable candidate."
+        }
+      ]
+    },
+    {
+      "version_id": "v5o2",
+      "snapshot_folder": "v5o2",
+      "validation_dataset": "r8",
+      "description": "Manually promoted the exact raw v5.0o1 five-parameter ES-MDA iteration 3 member 7 from v4.26.",
+      "updated_data_sources": [
+        "output-calibration"
+      ],
+      "calibration_files": [
+        "scripts/python/calibration/output/output_parameter_esmda.py"
+      ],
+      "config_parameters": [
+        "PSYCHOLOGICAL_COST_OF_RENTING",
+        "SENSITIVITY_RENT_OR_PURCHASE",
+        "BTL_PROBABILITY_MULTIPLIER",
+        "BTL_CHOICE_INTENSITY",
+        "MARKET_AVERAGE_PRICE_DECAY"
+      ],
+      "parameter_changes": [
+        {
+          "config_parameter": "PSYCHOLOGICAL_COST_OF_RENTING",
+          "dataset_source": "input-data-versions/calibration-evidence/output-five-parameter-esmda-v5o2/ManualPromotionOverride.md"
+        },
+        {
+          "config_parameter": "SENSITIVITY_RENT_OR_PURCHASE",
+          "dataset_source": "input-data-versions/calibration-evidence/output-five-parameter-esmda-v5o2/ManualPromotionOverride.md"
+        },
+        {
+          "config_parameter": "BTL_PROBABILITY_MULTIPLIER",
+          "dataset_source": "input-data-versions/calibration-evidence/output-five-parameter-esmda-v5o2/ManualPromotionOverride.md"
+        },
+        {
+          "config_parameter": "BTL_CHOICE_INTENSITY",
+          "dataset_source": "input-data-versions/calibration-evidence/output-five-parameter-esmda-v5o2/ManualPromotionOverride.md"
+        },
+        {
+          "config_parameter": "MARKET_AVERAGE_PRICE_DECAY",
+          "dataset_source": "input-data-versions/calibration-evidence/output-five-parameter-esmda-v5o2/ManualPromotionOverride.md"
+        }
+      ],
+      "validation": {
+        "status": "complete",
+        "income_diff_pct": null,
+        "housing_wealth_diff_pct": null,
+        "financial_wealth_diff_pct": null,
+        "note": "Generated with seeds 1..10, N_STEPS=3500, and validation window 500..3500. The promoted candidate is v5.0o1 campaign iteration 3 member 7 with exact raw cached parameters: PSYCHOLOGICAL_COST_OF_RENTING=0.25061702205009445, SENSITIVITY_RENT_OR_PURCHASE=0.0014183438663974938, BTL_PROBABILITY_MULTIPLIER=1.8268011822613688, BTL_CHOICE_INTENSITY=100.67982683612807, and MARKET_AVERAGE_PRICE_DECAY=0.5064990858425684. Rescored 2024 overallCompositeLoss is 0.591987 versus v4.26=0.613723 (delta -0.021736, -3.54%). HPI metric-loss deltas versus v4.26 are core_hpiMean=-0.008147, core_hpiStd=+0.112414, and core_hpiCyclePeriod=-0.101810, so the fresh promoted-snapshot validation worsens HPI standard-deviation loss despite improving aggregate loss."
+      },
+      "method_variations": [
+        {
+          "config_parameters": [
+            "PSYCHOLOGICAL_COST_OF_RENTING",
+            "SENSITIVITY_RENT_OR_PURCHASE",
+            "BTL_PROBABILITY_MULTIPLIER",
+            "BTL_CHOICE_INTENSITY",
+            "MARKET_AVERAGE_PRICE_DECAY"
+          ],
+          "improvement_summary": "Reduced the 10-seed 2024 overallCompositeLoss versus v4.26 while improving HPI mean and cycle-period losses.",
+          "why_changed": "To promote the exact raw cached member requested from the v5.0o1 ES-MDA campaign.",
+          "method_chosen": "Manual promotion of v5.0o1 campaign iteration 3 member 7 using exact raw member parameters, followed by a fresh 10-seed N_STEPS=3500 validation over window 500..3500.",
+          "decision_logic": "Objective=2024 validation loss reduction; Why=the selected member improves aggregate 2024 loss and core_hpiCyclePeriod loss versus v4.26; Tradeoff=core_hpiStd loss worsens in the fresh validation, so this should be described as validation-loss evidence rather than a broad model-output improvement."
+        }
+      ]
+    },
+    {
+      "version_id": "v5o3",
+      "snapshot_folder": "v5o3",
+      "validation_dataset": "r8",
+      "description": "Strict TuRBO-1 five-parameter output calibration from v4.26 using the 2024 validation objective.",
+      "updated_data_sources": [
+        "output-calibration"
+      ],
+      "calibration_files": [
+        "scripts/python/calibration/output/output_parameter_turbo.py"
+      ],
+      "config_parameters": [
+        "PSYCHOLOGICAL_COST_OF_RENTING",
+        "SENSITIVITY_RENT_OR_PURCHASE",
+        "BTL_PROBABILITY_MULTIPLIER",
+        "BTL_CHOICE_INTENSITY",
+        "MARKET_AVERAGE_PRICE_DECAY"
+      ],
+      "parameter_changes": [
+        {
+          "config_parameter": "PSYCHOLOGICAL_COST_OF_RENTING",
+          "dataset_source": "input-data-versions/calibration-evidence/output-five-parameter-turbo-v5o3/OutputParameterTurboCalibrationSummary.json"
+        },
+        {
+          "config_parameter": "SENSITIVITY_RENT_OR_PURCHASE",
+          "dataset_source": "input-data-versions/calibration-evidence/output-five-parameter-turbo-v5o3/OutputParameterTurboCalibrationSummary.json"
+        },
+        {
+          "config_parameter": "BTL_PROBABILITY_MULTIPLIER",
+          "dataset_source": "input-data-versions/calibration-evidence/output-five-parameter-turbo-v5o3/OutputParameterTurboCalibrationSummary.json"
+        },
+        {
+          "config_parameter": "BTL_CHOICE_INTENSITY",
+          "dataset_source": "input-data-versions/calibration-evidence/output-five-parameter-turbo-v5o3/OutputParameterTurboCalibrationSummary.json"
+        },
+        {
+          "config_parameter": "MARKET_AVERAGE_PRICE_DECAY",
+          "dataset_source": "input-data-versions/calibration-evidence/output-five-parameter-turbo-v5o3/OutputParameterTurboCalibrationSummary.json"
+        }
+      ],
+      "validation": {
+        "status": "complete",
+        "income_diff_pct": null,
+        "housing_wealth_diff_pct": null,
+        "financial_wealth_diff_pct": null,
+        "note": "Tracked 2024 validation summary generated on 2026-05-26T01:53:12Z after strict TuRBO-1 local-refinement promotion from v4.26. Selected parameters are PSYCHOLOGICAL_COST_OF_RENTING=0.35, SENSITIVITY_RENT_OR_PURCHASE=0.0011, BTL_PROBABILITY_MULTIPLIER=1.75, BTL_CHOICE_INTENSITY=110, and MARKET_AVERAGE_PRICE_DECAY=0.5. Rescored 2024 overallCompositeLoss is 0.586446 versus v4.26=0.613723 (delta -0.027278, -4.44%) and versus v5o2=0.591987 (delta -0.005541, -0.94%). HPI metric-loss deltas versus v4.26 are core_hpiMean=-0.069967, core_hpiStd=-0.164575, and core_hpiCyclePeriod=-0.035988. HPI metric-loss deltas versus v5o2 are core_hpiMean=-0.061821, core_hpiStd=-0.276990, and core_hpiCyclePeriod=+0.065822, so v5o3 improves aggregate loss, HPI mean, and HPI standard deviation versus v5o2 but worsens HPI cycle-period loss. Fresh 2024 status counts are pass=5, warn=1, fail=14."
+      },
+      "method_variations": [
+        {
+          "config_parameters": [
+            "PSYCHOLOGICAL_COST_OF_RENTING",
+            "SENSITIVITY_RENT_OR_PURCHASE",
+            "BTL_PROBABILITY_MULTIPLIER",
+            "BTL_CHOICE_INTENSITY",
+            "MARKET_AVERAGE_PRICE_DECAY"
+          ],
+          "improvement_summary": "Strict TuRBO local refinement improved 10-seed 2024 overallCompositeLoss versus v4.26 and v5o2 while preserving all constrained HPI metric-loss improvements versus v4.26.",
+          "why_changed": "To replace the manual ES-MDA output-calibration branch with an automated strict TuRBO promotion from v4.26.",
+          "method_chosen": "TuRBO-1 over transformed five-parameter output-calibration priors with HPI-regression penalty, seeds 1..10, 20 workers, initial points 20, max evaluations 120, candidate batch size 2, rng seed 20260525, N_STEPS=3500, validation window 500..3500, and snapped local refinement with top-n 12, radius 1, and max candidates 120.",
+          "decision_logic": "Objective=2024 family-aware validation fit; Why=the selected local-refinement candidate improves aggregate loss and does not regress core_hpiMean, core_hpiStd, or core_hpiCyclePeriod versus v4.26; Tradeoff=v5o3 improves aggregate loss versus v5o2 but worsens core_hpiCyclePeriod loss versus v5o2, so v5o2 comparisons must keep that qualification."
+        }
+      ]
+    }
+  ]
+}

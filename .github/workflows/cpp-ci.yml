@@ -1,0 +1,78 @@
+name: C++ CI
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches:
+      - master
+    paths:
+      - cpp/**
+      - .github/workflows/cpp-ci.yml
+  push:
+    branches:
+      - master
+      - "cpp-port/**"
+    paths:
+      - cpp/**
+      - .github/workflows/cpp-ci.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cpp-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: cpp
+
+jobs:
+  build-and-test:
+    name: Build and test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: |
+          cmake --version
+          c++ --version
+
+      - name: Configure (warnings are errors)
+        run: cmake --preset ci
+
+      - name: Build
+        run: cmake --build --preset ci --parallel
+
+      - name: Test
+        run: ctest --preset ci
+
+  sanitizers:
+    name: Sanitizer (${{ matrix.preset }})
+    # ASan/TSan run on Linux: with Apple clang 17 on macOS 26 they hang or crash before main.
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: [asan, tsan]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Reduce ASLR entropy for sanitizers
+        # Recent Ubuntu kernels use more mmap randomisation than ASan/TSan's fixed memory layout
+        # allows, which makes sanitized binaries fail at start-up.
+        run: sudo sysctl -w vm.mmap_rnd_bits=28
+
+      - name: Configure
+        run: cmake --preset ${{ matrix.preset }} -DHOUSING_WARNINGS_AS_ERRORS=ON
+
+      - name: Build
+        run: cmake --build --preset ${{ matrix.preset }} --parallel
+
+      - name: Test
+        run: ctest --preset ${{ matrix.preset }}
