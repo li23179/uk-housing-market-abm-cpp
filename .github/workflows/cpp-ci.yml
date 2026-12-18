@@ -4,13 +4,13 @@ on:
   workflow_dispatch:
   pull_request:
     branches:
-      - master
+      - main
     paths:
       - cpp/**
       - .github/workflows/cpp-ci.yml
   push:
     branches:
-      - master
+      - main
       - "cpp-port/**"
     paths:
       - cpp/**

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the Java golden master that the C++ port is verified against.
+"""Generate the Java golden master: a fixed, reproducible record of the Java model's output.
 
 Run from the repository root with JDK 25 active:
 
@@ -11,7 +11,6 @@ It builds the Java model, then writes into --output-dir (default tmp/golden-mast
   model/short/<version>/seed-<k>/   300 steps, every record* output on, transactions from month 0
   model/long/<version>/seed-<k>/    2000 steps, aggregate outputs only (Output-run1 + core indicators)
   model/multisim/<version>/seed-1/  N_SIMS=3 in one process, 300 steps, every output on
-  rng/                              RngReferenceDump output (MersenneTwister, distributions, math functions)
   configs/                          the exact config files that were run
   MANIFEST.json                     git commit, Java version, cases and commands
   SHA256SUMS                        checksum of every generated file
@@ -173,7 +172,6 @@ def main() -> int:
     parser.add_argument("--versions", default=",".join(DEFAULT_VERSIONS))
     parser.add_argument("--seeds", default=",".join(map(str, DEFAULT_SEEDS)))
     parser.add_argument("--workers", type=int, default=max(1, min(8, (os.cpu_count() or 2) - 1)))
-    parser.add_argument("--rng-count", type=int, default=10_000)
     parser.add_argument("--check-against", type=Path, help="compare checksums with an earlier golden master")
     parser.add_argument("--allow-any-java", action="store_true", help=f"skip the JDK {REQUIRED_JAVA_MAJOR} check")
     parser.add_argument("--force", action="store_true", help="overwrite a non-empty output directory")
@@ -221,15 +219,6 @@ def main() -> int:
         print("\n".join(failures), file=sys.stderr)
         return 1
 
-    print("Writing RNG reference dump ...")
-    rng_cmd = [java_bin(), "-cp", classpath, "reference.RngReferenceDump", str(out / "rng"),
-               "--count", str(args.rng_count)]
-    for version in versions:
-        rng_cmd += ["--config", (VERSIONS_DIR / version / "config.properties").relative_to(REPO_ROOT).as_posix()]
-    rng = run(rng_cmd)
-    if rng.returncode != 0:
-        sys.exit(f"RNG dump failed:\n{rng.stdout}\n{rng.stderr}")
-
     sums = sha256_tree(out)
     (out / "SHA256SUMS").write_text("".join(f"{h}  {p}\n" for p, h in sums.items()), encoding="utf-8")
     manifest = {
@@ -238,7 +227,6 @@ def main() -> int:
         "java": jv.splitlines(),
         "versions": versions,
         "seeds": seeds,
-        "rngCount": args.rng_count,
         "cases": [
             {**{k: v for k, v in asdict(c).items() if k not in ("config_path", "output_dir")},
              "config": c.config_path.relative_to(out).as_posix(),

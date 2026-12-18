@@ -10,12 +10,29 @@ FetchContent_MakeAvailable(Catch2)
 list(APPEND CMAKE_MODULE_PATH ${catch2_SOURCE_DIR}/extras)
 include(Catch)
 
+# Java reference dumps (Phase 2): a committed archive produced by
+# scripts/python/cpp_port/java_reference_fixture.py, extracted into the build tree at configure
+# time and again whenever the archive changes.
+set(HOUSING_JAVA_REFERENCE_ARCHIVE ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/java-reference.tar.xz)
+set(HOUSING_JAVA_REFERENCE_DIR ${CMAKE_CURRENT_BINARY_DIR}/java-reference)
+file(REMOVE_RECURSE ${HOUSING_JAVA_REFERENCE_DIR})
+file(ARCHIVE_EXTRACT INPUT ${HOUSING_JAVA_REFERENCE_ARCHIVE} DESTINATION ${HOUSING_JAVA_REFERENCE_DIR})
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${HOUSING_JAVA_REFERENCE_ARCHIVE})
+
 add_executable(housing_tests
         cli/command_line_test.cpp
-        java_semantics_test.cpp)
+        support/reference_data.cpp
+        support/statistics.cpp
+        random/distributions_test.cpp
+        utilities/utilities_test.cpp
+        config/config_test.cpp)
+target_include_directories(housing_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(housing_tests PRIVATE housing_core Catch2::Catch2WithMain)
+get_filename_component(HOUSING_REPO_ROOT ${PROJECT_SOURCE_DIR}/.. ABSOLUTE)
 target_compile_definitions(housing_tests PRIVATE
-        HOUSING_TEST_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
+        HOUSING_TEST_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures"
+        HOUSING_JAVA_REFERENCE_DIR="${HOUSING_JAVA_REFERENCE_DIR}"
+        HOUSING_REPO_ROOT="${HOUSING_REPO_ROOT}")
 # List the tests when CTest runs rather than after every build, so a test binary that cannot
 # start (e.g. a broken sanitizer runtime) fails the test run instead of hanging the build.
 catch_discover_tests(housing_tests DISCOVERY_MODE PRE_TEST DISCOVERY_TIMEOUT 30)

@@ -1,17 +1,21 @@
 # C++ port of the housing model
 
-A C++20 port of the Java model in [`src/main/java`](../src/main/java), verified against the Java
-golden master (see [`scripts/python/cpp_port`](../scripts/python/cpp_port) and the git tag
-`java-reference-v1`).
+A C++20 port of the Java model in [`src/main/java`](../src/main/java). The port aims for the same
+model behaviour as Java, checked statistically, not for the same numbers bit for bit: it uses
+standard C++ (`std::mt19937_64` and the `<random>` distributions, `<cmath>`) and Boost.Math (for
+inverse CDFs, which `<random>` lacks) rather than
+re-implementing Java's libraries. How it is
+verified, level by level and phase by phase, is in [VERIFICATION.md](VERIFICATION.md).
 
-**Status: Phase 1 (project skeleton).** The executable accepts the same command-line options as the
-Java model, but does not run the simulation yet.
+**Status: Phase 2 (random numbers, distributions, utilities, Config).** The executable accepts the
+same command-line options as the Java model, but does not run the simulation yet.
 
 ## Requirements
 
 - CMake 3.25 or newer
 - A C++20 compiler: Apple clang 15+, GCC 12+ or Clang 15+
-- Internet access on the first configure (CMake downloads Catch2 v3.16.1, checked by SHA-256)
+- Internet access on the first configure (CMake downloads Boost.Math 1.93.0 and Catch2 v3.16.1, each
+  checked by SHA-256)
 
 ## Build and test
 
@@ -40,15 +44,18 @@ crash before `main` runs, even for an empty program. The `asan` and `tsan` prese
 configure with Apple clang (override with `-DHOUSING_ALLOW_APPLE_ASAN_TSAN=ON`). They run on Linux in
 the [C++ CI workflow](../.github/workflows/cpp-ci.yml).
 
-## Rules that keep results identical to Java
+## Rules
 
-- **`-ffp-contract=off` must stay** (set in `CMakeLists.txt`). Without it, clang fuses `a*b + c` into a
-  single-rounding fused multiply-add, which Java never does, and results differ in the last bit.
-  `tests/java_semantics_test.cpp` fails if this is lost.
-- **Never use `-ffast-math`** or anything that lets the compiler reorder floating-point operations.
-- **Never use the `<random>` distributions** (`uniform_real_distribution`, `normal_distribution`, ...).
-  They differ from commons-math3 and between standard libraries. Only the raw `std::mt19937` stream
-  matches Java (for non-negative seeds).
+- **Random numbers come straight from the standard library**: a `std::mt19937_64` per run with
+  the standard `<random>` distributions, used directly (no wrapper). The same seed reproduces a
+  run on the same platform, but not across platforms: the distributions' algorithms differ
+  between libc++ (macOS) and libstdc++ (Linux). Compare results across machines statistically, not by seed.
+- **CDFs and inverse CDFs come from Boost.Math** (`boost::math::quantile`, `boost::math::cdf`),
+  not hand-written code.
+- **One generator per simulation run**, never shared between threads.
+- **Never use `-ffast-math`**: it breaks the NaN and infinity handling the model relies on.
+- **Config files are read strictly**: a bad, missing or unknown parameter stops loading with a
+  message listing every problem, where Java prints a warning and runs on with a default.
 
 ## Layout
 
@@ -59,11 +66,14 @@ cpp/
   src/
     main.cpp           entry point (same options and exit codes as housing.Model)
     cli/               command-line parsing
+    config/            Config (all model parameters) and the .properties reader
+    utilities/         BinnedData, Pdf, PriorityQueue2D, CSV and number parsing
   tests/
-    cli/               command-line tests
-    java_semantics_test.cpp   guards for Java-identical arithmetic
-    fixtures/java_help.txt    `housing.Model -help` output captured from Java
+    cli/ config/ utilities/   tests, mirroring src/
+    random/            how the std and Boost.Math distributions are called
+    support/           reading the Java reference dumps; goodness-of-fit statistics
+    fixtures/java-reference.tar.xz   Java reference dumps (deterministic parts only)
+    fixtures/java_help.txt           `housing.Model -help` output captured from Java
 ```
 
-Later phases add `src/rng`, `src/utilities`, `src/data`, `src/housing` and `src/collectors`,
-mirroring the Java packages.
+Later phases add `src/data`, `src/housing` and `src/collectors`, mirroring the Java packages.

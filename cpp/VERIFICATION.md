@@ -1,0 +1,289 @@
+# Verification of the C++ port
+
+The Java model in `src/main/java` is the reference. The C++ port in `cpp/` is correct when, for
+the same config, **its runs cannot be told apart statistically from Java's runs**, and every
+deterministic calculation returns what Java returns.
+
+This document says what "the same" means, how each kind of sameness is checked, and which check
+must pass before each porting phase is done.
+
+---
+
+## 1. Replication standards
+
+Replications of agent-based models are judged against three standards, from strictest to
+loosest (Axtell, Axelrod, Epstein & Cohen 1996, "Aligning simulation models: a case study and
+results", the "docking" study):
+
+| Standard | Meaning | Example |
+|---|---|---|
+| **Numerical identity** | the same numbers, for the same inputs | the same house price index, month by month, for seed 1 |
+| **Distributional equivalence** | results that cannot be told apart statistically | over 200 seeds, mean house price growth agrees within a set margin |
+| **Relational alignment** | the same qualitative relationships between inputs and outputs | tightening the LTV limit lowers house prices and credit growth in both models |
+
+Each standard is stronger than the next: numerical identity implies distributional equivalence,
+which implies relational alignment.
+
+### What this port aims for
+
+**The whole model targets distributional equivalence, not numerical identity** (decided on
+2026-12-17). Matching Java number for number would mean re-implementing Java's library internals
+(commons-math's MersenneTwister and samplers, `FastMath`, fdlibm for `java.lang.Math`, the
+iteration order of Java's collections) instead of using standard C++. That was done for Phase 2
+and worked, but every later phase would need more of it, and parallel execution would break it
+anyway. So the C++ uses `std::mt19937_64`, the `<random>` distributions, Boost.Math and the
+standard containers, and its random numbers differ from Java's.
+
+**Numerical identity still applies to everything that is not random**: reading configs and data
+files, and every deterministic calculation given its inputs. A wrong number there is a bug, not
+noise, so those parts are compared with Java value by value.
+
+### How each standard is verified
+
+| Standard | Applies to | Verified by | Phases | Status |
+|---|---|---|---|---|
+| **Numerical identity**, C++ against Java | deterministic parts: command line, config, data loading, utilities, and later decisions given their random draws, mortgage maths, taxes, market clearing on fixed bids, output format | **Level 1**: Java reference dumps, exact (values read from files) or within 1e-13 relative (computed values) | 1, 2, 3, 4, 5, 6 | done for phases 1–2 |
+| **Numerical identity**, C++ against itself | whole runs on one platform | **Level 4**: repeatability, run isolation, thread-count invariance | 7, 9 | from phase 7 |
+| **Distributional equivalence**, components | each random draw: which distribution and parameters | **Level 2**: KS and chi-square tests at fixed seeds | 2, 4 | done for phase 2 |
+| **Distributional equivalence**, whole model | every output metric | **Level 3**: TOST equivalence test, 200 Java runs against 200 C++ runs | 7, 8, 10 | method ready and self-checked; runs from phase 7 |
+| **Relational alignment** | responses to policy and parameter changes | **Level 5**: the same experiment in both models gives effects of the same sign and size | 7, 10 | planned (no tooling yet) |
+
+Level 0 (build hygiene) is not a replication standard. It is a precondition for all of them:
+undefined behaviour or a data race makes every comparison meaningless.
+
+**Level 3 is the gate that says "the port is correct".** Levels 1 and 2 catch most bugs earlier
+and point to the faulty component, which Level 3 cannot do: it only says that some output
+drifted.
+
+---
+
+## 2. The levels
+
+| Level | Question | Tool | Pass rule |
+|---|---|---|---|
+| 0. Build hygiene | Is the code free of undefined behaviour and data races? | CMake presets `ci`, `ubsan`, `asan`, `tsan` | 0 warnings; all tests pass under each sanitizer |
+| 1. Deterministic parts against Java | Given the same inputs, does each function return what Java returns? | Catch2 tests against Java reference dumps | exact for values read from files; 1e-13 relative for computed values (1e-9 for numerical integration) |
+| 2. Random parts, statistically | Does each draw come from the right distribution? | Catch2 tests at fixed seeds: Kolmogorov–Smirnov, chi-square | below the α = 0.001 critical value |
+| 3. Whole model against Java | Are the C++ model's outputs equivalent in distribution to Java's? | `stat_equivalence.py` (TOST) | every metric EQUIVALENT |
+| 4. C++ against itself | Does a run depend only on its config and seed? | `compare_outputs.py --rtol 0 --atol 0` | identical output |
+| 5. Relational alignment | Do both models respond the same way to the same change? | not built yet (see below) | effects agree in sign, and in size within a margin |
+
+### Level 0: build hygiene
+
+Runs on every build and in CI (`.github/workflows/cpp-ci.yml`):
+
+```bash
+cd cpp
+cmake --preset ci && cmake --build --preset ci && ctest --preset ci     # warnings are errors
+cmake --preset ubsan && cmake --build --preset ubsan && ctest --preset ubsan
+# asan and tsan: Linux CI only (Apple clang's ASan/TSan do not run on current macOS)
+```
+
+### Level 1: deterministic parts against Java (numerical identity)
+
+Programs in `src/test/java/reference/` run the Java code and write its results to CSV dumps,
+packed into `cpp/tests/fixtures/java-reference.tar.xz` (committed, about 0.5 MB, extracted by
+CMake). The C++ tests replay the same inputs and compare.
+
+```bash
+python3 -m scripts.python.cpp_port.java_reference_fixture           # rebuild after a Java change
+python3 -m scripts.python.cpp_port.java_reference_fixture --check   # fails if the fixture is stale
+```
+
+| Dump | Contents | Rows | Test |
+|---|---|---|---|
+| `config/config_values.csv` | every field, derived parameter and constant of `housing.Config`, for all 54 `input-data-versions/*/config.properties` | 6,588 | `tests/config/config_test.cpp` |
+| `utilities/binned_data.csv` | `BinnedDataDouble` edges and lookups, `Pdf` density and inverse CDF, for the binned input files of v0, v4.0 and v4.26 | 35,904 | `tests/utilities/utilities_test.cpp` |
+| `utilities/priority_queue_2d.csv` | `PriorityQueue2D` operations with their inputs and Java's results, replayed by C++ | 47,761 | `tests/utilities/utilities_test.cpp` |
+| `tests/fixtures/java_help.txt` | output of `housing.Model -help` | 1 file | `tests/cli/command_line_test.cpp` (byte for byte) |
+
+Every test also asserts how many rows it compared, so a test that silently compares nothing
+fails.
+
+**Why tolerances.** Values read from files must match exactly. Computed values may differ in the
+last bits, because the compiler may evaluate `a*b + c` with one rounding instead of Java's two and
+the maths libraries differ; 1e-13 relative allows that and nothing more. `Pdf`'s inverse CDF sums
+262,144 integration steps, so its rounding differences accumulate to about 1e-9.
+
+**For later phases: separate the randomness from the logic.** Most model code is "draw a random
+number, then decide". Write the C++ (and the Java dump) so that the decision takes the draw as an
+argument. The decision is then deterministic and is checked here, exactly, while only the drawing
+is left to Level 2. Candidates:
+
+| Phase | Deterministic part to dump from Java |
+|---|---|
+| 3 | data loaders: income, wealth, age and tax tables; reference prices |
+| 4 | income tax and national insurance; household decisions (buy, sell, rent, price) given their draws; bank: LTV, LTI, affordability and ICR caps, maximum price, mortgage principal and payment |
+| 5 | market clearing on a recorded set of bids and offers, given the bid-up draws |
+| 6 | output file names, headers and number formatting |
+
+### Level 2: random parts, statistically (distributional equivalence, components)
+
+Nothing random is hand-written. Random numbers come straight from the standard library: one
+`std::mt19937_64` per run, sampled with the `<random>` distributions
+(`std::uniform_real_distribution`, `std::normal_distribution`, `std::lognormal_distribution`,
+`std::geometric_distribution`, `std::uniform_int_distribution`, `std::shuffle`). The CDFs and
+inverse CDFs that `<random>` lacks, which the model needs for reference prices and downpayments
+(commons-math's `LogNormalDistribution.inverseCumulativeProbability`), come from
+[Boost.Math](https://www.boost.org/doc/libs/release/libs/math/) (`boost::math::quantile`,
+`boost::math::cdf`): header-only, pinned to 1.93.0 and fetched by CMake.
+
+The libraries themselves are not re-tested. `tests/random/distributions_test.cpp` checks that they
+are called with the same meaning as the Java classes, which is where a port can silently go wrong:
+
+| Test | Checks | Method |
+|---|---|---|
+| normal quantiles | Boost.Math agrees with an independent implementation (Python's `NormalDist`) | to 1e-14 |
+| log-normal quantile | Boost.Math `lognormal(scale, shape)` = commons-math `LogNormalDistribution(scale, shape)` | formula and round trip, to 1e-13 |
+| log-normal draws | `std::lognormal_distribution(scale, shape)` samples that same distribution | KS, 200,000 draws |
+| geometric draws | `std::geometric_distribution(p)` counts failures before the first success, like commons-math | chi-square, 200,000 draws |
+
+The tests use fixed seeds, so they never fail at random.
+
+Differences from Java to handle when porting:
+
+- `std::geometric_distribution` needs 0 < p < 1, but Java's market clearing uses p = 1 whenever
+  an offer has fewer than 100 bids. The draw is then always 0: handle p = 1 before sampling.
+- `std::uniform_real_distribution(0, 1)` can return exactly 1.0 on some standard libraries (LWG
+  issue 2524). Redraw where [0, 1) matters (`Pdf::nextDouble` does).
+- `boost::math::quantile` throws `std::overflow_error` for p = 1, where commons-math returns
+  +infinity. The model never asks for p = 1, so a throw there is a real bug.
+
+The distributions' algorithms differ between standard libraries, so libc++ (macOS) and libstdc++
+(Linux) draw different values from the same seed. The tests check distributions, never specific
+values, and pass on both.
+
+### Level 3: whole model against Java (distributional equivalence, whole model)
+
+Run the Java model and the C++ model many times each on the same config, with different seeds,
+and compare them with a two one-sided tests (TOST) equivalence test:
+
+```bash
+python3 -m scripts.python.cpp_port.stat_equivalence <java_runs_dir> <cpp_runs_dir>
+```
+
+Per metric (each numeric output column's time mean and time SD over months 200–2000, the same
+window as the validation KPIs) the verdict is:
+
+- **EQUIVALENT**: TOST shows that the difference in means is smaller than the margin (default
+  ±0.5 of Java's seed-to-seed SD) at α = 0.05.
+- **DIFFERENT**: a Welch t-test finds a difference, after Holm correction.
+- **INCONCLUSIVE**: neither; usually too few runs.
+
+"Equivalent on every metric" is an intersection–union test, so it needs no multiple-comparison
+correction: a false "equivalent" has probability at most α however many metrics are compared. A
+p-value above 0.05 on an ordinary t-test is **not** evidence of equivalence; only TOST is.
+
+Rules:
+
+1. Fix the number of runs and the margin **before** looking at results: **200 runs per side** at
+   the default margin (one metric passes TOST with probability about 94% at 100 runs and close to
+   100% at 200).
+2. Use disjoint seeds for the two sides.
+3. Investigate every DIFFERENT. Re-run INCONCLUSIVE metrics with more runs. Never drop metrics or
+   runs, or widen the margin, to make the result pass.
+4. Run the self-check whenever the method or margin changes: Java against Java with disjoint
+   seeds must come out EQUIVALENT, otherwise the test itself is miscalibrated.
+
+**Self-check, 2026-12-17** (Java seeds 1–100 against 101–200, v4.26, 2000 months, about 15
+minutes on 9 cores): 122 metrics, **119 EQUIVALENT, 3 INCONCLUSIVE, 0 DIFFERENT**. The three were
+`Sale nNewSellers` (mean and SD) and `mortgagePrincipalPayment` (mean), whose 90% intervals reach
+just past ±0.5 SD: the metrics to watch, and the reason for 200 runs per side.
+
+Run the comparison for every config version the port supports: at least v4.26, plus v0 and v4.0
+to cover older parameterisations. The Java golden master (`golden_master.py`) remains a fixed
+record of Java's output, but its 8 seeds per case are too few for Level 3.
+
+### Level 4: C++ against itself (numerical identity within the port)
+
+Exact comparison, C++ against C++, with `compare_outputs.py --rtol 0 --atol 0`:
+
+- **Repeatability**: the same config and seed twice gives identical output.
+- **Run isolation**: `N_SIMS = 3` in one process equals three separate processes with the per-run
+  seeds.
+- **Thread-count invariance** (phase 9): a batch of seeds run with 1, 2 and N threads gives
+  identical files for every seed. Each run owns its generator, so running seeds in parallel must
+  never change any run's result.
+- **Not across platforms**: the same seed on macOS and Linux gives different output, by design,
+  because the `<random>` distributions differ between standard libraries. Results from different
+  platforms are compared statistically (Level 3), never by seed.
+
+### Level 5: relational alignment (planned)
+
+Level 3 shows that the two models agree at the parameters tested. Level 5 shows that they also
+respond the same way when parameters change, which is what the model is used for: policy
+experiments. It is not built yet; the plan:
+
+1. Choose experiments that the model is used for, each a baseline config and a changed one, e.g.
+   first-time-buyer LTV limit 0.95 → 0.75; LTI soft limit 4.5 → 3.5; base rate +1 percentage
+   point; BTL probability ×2.
+2. For each, run both models on both configs (200 seeds each) and compute the effect on each key
+   indicator: changed minus baseline (house price growth, transactions, credit growth, rental
+   yield, LTV and LTI distributions).
+3. Pass if, for every experiment and indicator, the effects have the same sign and the difference
+   between the Java and C++ effects passes TOST at a margin fixed in advance.
+
+This mostly reuses Level 3 (`stat_equivalence.py` on effects instead of levels). It belongs at
+phase 7, once the whole model runs, and again at phase 10.
+
+---
+
+## 3. Phase gates
+
+A phase is done when every check in its row passes.
+
+| Phase | Gate | Standards |
+|---|---|---|
+| 1 Skeleton | Level 0; `-help` output byte-identical to Java; CLI errors match commons-cli | numerical identity (CLI) |
+| 2 RNG, distributions, utilities, Config | Level 0; Level 1 for Config (all 54 versions), BinnedData, Pdf, PriorityQueue2D; Level 2 for the std and Boost.Math distributions | numerical identity (deterministic parts); distributional equivalence (components) |
+| 3 Data and simple objects | Level 1 for data loaders and the distributions built from input files | numerical identity |
+| 4 Agents | Level 1 for taxes, bank calculations and household decisions given their draws; Level 2 for any new sampler | numerical identity; distributional equivalence (components) |
+| 5 Markets | Level 1 for clearing and queue order on recorded bids and offers | numerical identity |
+| 6 Collectors and output | output files and headers identical in format to Java's | numerical identity (format) |
+| 7 Main loop | **Level 3 against Java, 200 runs per side, every metric EQUIVALENT**; Level 4 repeatability and run isolation; Level 5 | distributional equivalence (whole model); numerical identity within C++; relational alignment |
+| 8 Backend switch | dashboard and scripts work with the C++ backend; their KPIs pass Level 3 | distributional equivalence |
+| 9 Parallel seeds | Level 4 thread-count invariance; TSan clean | numerical identity within C++ |
+| 10 Optimisation | Level 3 and Level 5 again; the calibration's validation loss within its seed-to-seed noise | distributional equivalence; relational alignment |
+
+Current status: phases 1 and 2 pass their gates.
+
+---
+
+## 4. When a check fails
+
+1. **Level 1** (deterministic): the failure names the row, its inputs and both values. Reproduce
+   it in a focused test, fix the C++, keep the test.
+2. **Level 2** (sampler): check the parameters against the distribution's definition in both
+   libraries; compare a histogram of draws with the exact probabilities.
+3. **Level 3** (whole model): look at which metrics are DIFFERENT and in which direction, find the
+   components that drive them, and check those with Level 1 tests on recorded inputs. Plot the
+   per-month means of both samples to see when they separate.
+4. **Level 5** (relational): if levels agree but effects do not, look for a parameter the C++
+   ignores or reads differently (Level 1 config test), or a decision whose sensitivity differs.
+5. Never loosen a tolerance, widen the equivalence margin or regenerate a Java reference to make a
+   check pass.
+
+---
+
+## 5. Recipes
+
+Run one Java simulation: `./run-java.sh --help`.
+
+Java sample for Level 3 (here the self-check: seeds 1–100 against 101–200):
+
+```bash
+./mvnw -q -DskipTests compile
+export S=tmp/stat-selfcheck; mkdir -p $S/configs
+# exported, not pasted into the xargs command: the classpath is too long for xargs -I
+export CP=$(./mvnw -q -Dexec.classpathScope=runtime -Dexec.executable=echo -Dexec.args='%classpath' exec:exec | tail -1)
+for seed in $(seq 1 200); do
+  sed -e 's#"src/main/resources/#"input-data-versions/v4.26/#' -e "s/^SEED *=.*/SEED = $seed/" \
+      -e 's/^\(record[A-Za-z]*\) *=.*/\1 = false/' \
+      input-data-versions/v4.26/config.properties > $S/configs/seed-$seed.properties
+done
+seq 1 200 | xargs -P 8 -I{} sh -c 'side=$([ {} -le 100 ] && echo a || echo b);
+  java -cp "$CP" housing.Model -configFile "$S/configs/seed-{}.properties" -outputFolder "$S/$side/seed-{}" -dev >/dev/null'
+python3 -m scripts.python.cpp_port.stat_equivalence $S/a $S/b
+```
+
+Tool tests: `python3 -m unittest scripts.python.tests.test_stat_equivalence`.
