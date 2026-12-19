@@ -7,19 +7,16 @@
 namespace housing::utilities {
 namespace {
 
-/// Java's Double.compare(v, 0.0) != 0: true for -0.0 and NaN as well as for non-zero values.
-bool isNonZeroBin(double v) { return std::isnan(v) || v != 0.0 || std::signbit(v); }
-
 std::int32_t findFirstNonZeroBin(const BinnedDataDouble& data) {
     for (std::int32_t i = 0; i < data.size(); ++i) {
-        if (isNonZeroBin(data.get(i))) return i;
+        if (data.get(i) != 0.0) return i;
     }
     return -1;
 }
 
 std::int32_t findLastNonZeroBin(const BinnedDataDouble& data) {
     for (std::int32_t i = data.size() - 1; i >= 0; --i) {
-        if (isNonZeroBin(data.get(i))) return i;
+        if (data.get(i) != 0.0) return i;
     }
     return -1;
 }

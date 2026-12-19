@@ -13,6 +13,7 @@
 /// Malformed input (text after a closing quote, or a quoted field never closed) throws
 /// std::runtime_error, where commons-csv throws an IOException wrapped in a RuntimeException.
 
+#include <filesystem>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -23,5 +24,12 @@ using CsvRecord = std::vector<std::string>;
 
 /// Parse all records of `text` with CSVFormat.EXCEL rules.
 [[nodiscard]] std::vector<CsvRecord> parseExcelCsv(std::string_view text);
+
+/// CSVRecord.get(i): field i of the record. Throws std::out_of_range if it has no such field.
+[[nodiscard]] const std::string& csvField(const CsvRecord& record, std::size_t i);
+
+/// The whole content of a file, unchanged. Throws std::runtime_error naming the file (and `what`,
+/// the data it was meant to hold) if it cannot be read.
+[[nodiscard]] std::string readTextFile(const std::filesystem::path& file, std::string_view what);
 
 }  // namespace housing::utilities

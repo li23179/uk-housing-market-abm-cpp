@@ -37,4 +37,16 @@ class ReferenceDumpTest {
         assertEquals(ReferenceCsv.HEADER, lines.get(0));
         assertTrue(lines.stream().anyMatch(l -> l.startsWith("config=" + CONFIG + ";field=derived.N_QUALITIES,")));
     }
+
+    @Test
+    void dataDumpWritesEverySection() throws Exception {
+        Path out = tempDir.resolve("v4.26.csv");
+        DataReferenceDump.main(new String[]{out.toString(), CONFIG, "input-data-versions/v4.26"});
+        List<String> lines = Files.readAllLines(out);
+        assertEquals(ReferenceCsv.HEADER, lines.get(0));
+        for (String section : List.of("fn=demographics.monthlyDensity,", "fn=income;", "fn=wealth;", "fn=tax.band,",
+                "fn=ni.rate,", "fn=referencePrice.rent,")) {
+            assertTrue(lines.stream().anyMatch(l -> l.startsWith(section)), section);
+        }
+    }
 }

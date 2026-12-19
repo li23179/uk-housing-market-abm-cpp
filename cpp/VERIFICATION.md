@@ -42,7 +42,7 @@ noise, so those parts are compared with Java value by value.
 
 | Standard | Applies to | Verified by | Phases | Status |
 |---|---|---|---|---|
-| **Numerical identity**, C++ against Java | deterministic parts: command line, config, data loading, utilities, and later decisions given their random draws, mortgage maths, taxes, market clearing on fixed bids, output format | **Level 1**: Java reference dumps, exact (values read from files) or within 1e-13 relative (computed values) | 1, 2, 3, 4, 5, 6 | done for phases 1–2 |
+| **Numerical identity**, C++ against Java | deterministic parts: command line, config, data loading, utilities, and later decisions given their random draws, mortgage maths, taxes, market clearing on fixed bids, output format | **Level 1**: Java reference dumps, exact (values read from files) or within 1e-13 relative (computed values) | 1, 2, 3, 4, 5, 6 | done for phases 1–3 |
 | **Numerical identity**, C++ against itself | whole runs on one platform | **Level 4**: repeatability, run isolation, thread-count invariance | 7, 9 | from phase 7 |
 | **Distributional equivalence**, components | each random draw: which distribution and parameters | **Level 2**: KS and chi-square tests at fixed seeds | 2, 4 | done for phase 2 |
 | **Distributional equivalence**, whole model | every output metric | **Level 3**: TOST equivalence test, 200 Java runs against 200 C++ runs | 7, 8, 10 | method ready and self-checked; runs from phase 7 |
@@ -95,6 +95,7 @@ python3 -m scripts.python.cpp_port.java_reference_fixture --check   # fails if t
 | `config/config_values.csv` | every field, derived parameter and constant of `housing.Config`, for all 54 `input-data-versions/*/config.properties` | 6,588 | `tests/config/config_test.cpp` |
 | `utilities/binned_data.csv` | `BinnedDataDouble` edges and lookups, `Pdf` density and inverse CDF, for the binned input files of v0, v4.0 and v4.26 | 35,904 | `tests/utilities/utilities_test.cpp` |
 | `utilities/priority_queue_2d.csv` | `PriorityQueue2D` operations with their inputs and Java's results, replayed by C++ | 47,761 | `tests/utilities/utilities_test.cpp` |
+| `data/<version>.csv` (v0, v4.0, v4.26) | `data.Demographics` monthly age distribution and expected households per band; `EmploymentIncome` on 401 ages × 20 percentiles; `Wealth` on 801 incomes × 20 propensities; `Government` tax and national insurance bands and rates; `HouseSaleMarket` reference sale and rental prices | about 26,000 per version | `tests/data/data_test.cpp` |
 | `tests/fixtures/java_help.txt` | output of `housing.Model -help` | 1 file | `tests/cli/command_line_test.cpp` (byte for byte) |
 
 Every test also asserts how many rows it compared, so a test that silently compares nothing
@@ -102,8 +103,21 @@ fails.
 
 **Why tolerances.** Values read from files must match exactly. Computed values may differ in the
 last bits, because the compiler may evaluate `a*b + c` with one rounding instead of Java's two and
-the maths libraries differ; 1e-13 relative allows that and nothing more. `Pdf`'s inverse CDF sums
-262,144 integration steps, so its rounding differences accumulate to about 1e-9.
+the maths libraries differ. Each tolerance is set from the largest difference actually observed:
+
+| Values | Tolerance | Largest seen |
+|---|---|---|
+| Config derived parameters, monthly age densities | 1e-13 relative | 6.5e-14 |
+| `Pdf` inverse CDF on raw input files (262,144-step integration) | 1e-9 relative | not recorded |
+| incomes and wealth (`Pdf` inverse CDF, then `exp`) | 1e-11 relative | 3.8e-13 |
+| reference prices (Java: commons-math's solver, which stops at 1e-9 absolute; C++: Boost.Math) | 1e-8 absolute | 1.3e-9 |
+
+The `data` dumps are made once per version: Java's data classes load `Model.config` in static
+initialisers, so each JVM can hold only one config. The C++ classes take a `Config` instead.
+
+The data tests were checked by deliberately breaking the code: dropping the clamp of negative
+age densities, dropping the income floor, moving the wealth clamp or the reference-price quantiles
+are each detected.
 
 **For later phases: separate the randomness from the logic.** Most model code is "draw a random
 number, then decide". Write the C++ (and the Java dump) so that the decision takes the draw as an
@@ -112,7 +126,6 @@ is left to Level 2. Candidates:
 
 | Phase | Deterministic part to dump from Java |
 |---|---|
-| 3 | data loaders: income, wealth, age and tax tables; reference prices |
 | 4 | income tax and national insurance; household decisions (buy, sell, rent, price) given their draws; bank: LTV, LTI, affordability and ICR caps, maximum price, mortgage principal and payment |
 | 5 | market clearing on a recorded set of bids and offers, given the bid-up draws |
 | 6 | output file names, headers and number formatting |
@@ -236,7 +249,7 @@ A phase is done when every check in its row passes.
 |---|---|---|
 | 1 Skeleton | Level 0; `-help` output byte-identical to Java; CLI errors match commons-cli | numerical identity (CLI) |
 | 2 RNG, distributions, utilities, Config | Level 0; Level 1 for Config (all 54 versions), BinnedData, Pdf, PriorityQueue2D; Level 2 for the std and Boost.Math distributions | numerical identity (deterministic parts); distributional equivalence (components) |
-| 3 Data and simple objects | Level 1 for data loaders and the distributions built from input files | numerical identity |
+| 3 Data and simple objects | Level 1 for data loaders (demographics, income, wealth, tax bands, reference prices) for v0, v4.0, v4.26; unit tests of House, the payment agreements and the market records and their orderings | numerical identity |
 | 4 Agents | Level 1 for taxes, bank calculations and household decisions given their draws; Level 2 for any new sampler | numerical identity; distributional equivalence (components) |
 | 5 Markets | Level 1 for clearing and queue order on recorded bids and offers | numerical identity |
 | 6 Collectors and output | output files and headers identical in format to Java's | numerical identity (format) |
@@ -245,7 +258,7 @@ A phase is done when every check in its row passes.
 | 9 Parallel seeds | Level 4 thread-count invariance; TSan clean | numerical identity within C++ |
 | 10 Optimisation | Level 3 and Level 5 again; the calibration's validation loss within its seed-to-seed noise | distributional equivalence; relational alignment |
 
-Current status: phases 1 and 2 pass their gates.
+Current status: phases 1, 2 and 3 pass their gates.
 
 ---
 

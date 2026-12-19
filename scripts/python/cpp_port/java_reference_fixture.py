@@ -4,13 +4,16 @@
     python3 -m scripts.python.cpp_port.java_reference_fixture            # writes cpp/tests/fixtures/java-reference.tar.xz
     python3 -m scripts.python.cpp_port.java_reference_fixture --check    # rebuild and fail if it would change
 
-It runs two Java programs from src/test/java/reference with the repository root as working
+It runs Java programs from src/test/java/reference with the repository root as working
 directory, so every file path recorded in the dumps is repository-relative:
 
   utilities/  UtilitiesReferenceDump: BinnedDataDouble and Pdf on the 1-D input files of the
               --versions configs, and a replayable PriorityQueue2D operation trace
   config/     ConfigReferenceDump: every field of housing.Config for every
               input-data-versions/*/config.properties
+  data/       DataReferenceDump, once per --versions config (the data classes load one config
+              per JVM): demographics, income given age, wealth given income, tax and national
+              insurance bands, reference prices
 
 Only deterministic code is dumped. The C++ port does not reproduce Java's random numbers or maths
 library (see cpp/VERIFICATION.md), so random streams are checked statistically instead.
@@ -77,6 +80,13 @@ def build_tree(stage: Path, classpath: str, versions: list[str], steps: int) -> 
             util_args += ["--binned", path]
     java(classpath, "reference.UtilitiesReferenceDump", *util_args)
     commands.append(["reference.UtilitiesReferenceDump", *util_args[1:]])
+
+    for version in versions:
+        data_args = [str(stage / "data" / f"{version}.csv"),
+                     (VERSIONS_DIR / version / "config.properties").relative_to(REPO_ROOT).as_posix(),
+                     (VERSIONS_DIR / version).relative_to(REPO_ROOT).as_posix()]
+        java(classpath, "reference.DataReferenceDump", *data_args)
+        commands.append(["reference.DataReferenceDump", f"data/{version}.csv", *data_args[1:]])
 
     configs = sorted(p.relative_to(REPO_ROOT).as_posix() for p in VERSIONS_DIR.glob("*/config.properties"))
     java(classpath, "reference.ConfigReferenceDump", str(stage / "config" / "config_values.csv"), *configs)

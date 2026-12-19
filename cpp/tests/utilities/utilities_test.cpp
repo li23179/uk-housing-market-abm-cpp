@@ -8,6 +8,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <compare>
 #include <cstdint>
 #include <deque>
 #include <filesystem>
@@ -190,7 +191,7 @@ TEST_CASE("CSV reading follows commons-csv 1.1 EXCEL format", "[utilities][csv]"
 namespace {
 
 /// Same record and comparator as UtilitiesReferenceDump.Rec / RecComparator, which copy the
-/// PYComparator of HousingMarketRecord (price X, yield Y, id tie-break), Java arithmetic included.
+/// PYComparator of HousingMarketRecord (price X, yield Y, id tie-break).
 struct Rec {
     jint id;
     double price;
@@ -198,17 +199,13 @@ struct Rec {
 };
 
 struct RecComparator {
-    static int sign(double diff) { return (diff > 0.0) - (diff < 0.0); }  // (int) Math.signum
-    int XYCompare(const Rec* a, const Rec* b) const {
-        double diff = a->price - b->price;
-        if (diff == 0.0) {
-            diff = b->yield - a->yield;
-            if (diff == 0.0) diff = a->id - b->id;
-        }
-        return sign(diff);
+    std::partial_ordering XYCompare(const Rec* a, const Rec* b) const {
+        if (const auto c = a->price <=> b->price; c != 0) return c;
+        if (const auto c = b->yield <=> a->yield; c != 0) return c;
+        return a->id <=> b->id;
     }
-    int XCompare(const Rec* a, const Rec* b) const { return sign(a->price - b->price); }
-    int YCompare(const Rec* a, const Rec* b) const { return sign(a->yield - b->yield); }
+    std::partial_ordering XCompare(const Rec* a, const Rec* b) const { return a->price <=> b->price; }
+    std::partial_ordering YCompare(const Rec* a, const Rec* b) const { return a->yield <=> b->yield; }
 };
 
 /// Replays one seed's operations from the dump: every row carries the operation and its inputs

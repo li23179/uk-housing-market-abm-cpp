@@ -169,9 +169,9 @@ namespace housing::config {
             d.N_PAYMENTS = c.MORTGAGE_DURATION_YEARS * k.MONTHS_IN_YEAR;
             // Construction parameters
             d.UK_HOUSES_PER_HOUSEHOLD = static_cast<double>(c.UK_DWELLINGS) / c.UK_HOUSEHOLDS;  // Target ratio of houses per household
-            // House parameters (Java: Math.round, i.e. halves round up)
-            d.N_QUALITIES = static_cast<std::int32_t>(
-                std::floor(c.TARGET_POPULATION * d.UK_HOUSES_PER_HOUSEHOLD / (c.HOLD_PERIOD * k.MONTHS_IN_YEAR) + 0.5));
+            // House parameters: (int) Math.round(...)
+            d.N_QUALITIES = static_cast<std::int32_t>(std::llround(
+                c.TARGET_POPULATION * d.UK_HOUSES_PER_HOUSEHOLD / (c.HOLD_PERIOD * k.MONTHS_IN_YEAR)));
         }
 
     }  // namespace

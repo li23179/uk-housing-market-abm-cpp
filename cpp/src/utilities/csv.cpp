@@ -1,6 +1,9 @@
 #include "utilities/csv.hpp"
 
+#include <fstream>
+#include <sstream>
 #include <stdexcept>
+#include <string>
 
 namespace housing::utilities {
 namespace {
@@ -87,6 +90,22 @@ std::vector<CsvRecord> parseExcelCsv(std::string_view text) {
         records.push_back(std::move(record));
     }
     return records;
+}
+
+const std::string& csvField(const CsvRecord& record, std::size_t i) {
+    if (i >= record.size()) {
+        throw std::out_of_range("Index " + std::to_string(i) + " out of bounds for length " +
+                                std::to_string(record.size()));
+    }
+    return record[i];
+}
+
+std::string readTextFile(const std::filesystem::path& file, std::string_view what) {
+    std::ifstream in(file, std::ios::binary);
+    if (!in) throw std::runtime_error("Cannot read " + std::string(what) + " from " + file.string());
+    std::ostringstream buffer;
+    buffer << in.rdbuf();
+    return buffer.str();
 }
 
 }  // namespace housing::utilities

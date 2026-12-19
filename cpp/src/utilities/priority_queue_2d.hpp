@@ -12,11 +12,11 @@
 /// which items survive ties: an insert into a set that already holds an equivalent item (same X
 /// in `uncovered`) is ignored, and erasing by value removes whichever item is equivalent.
 ///
-/// The Comparator type supplies three functions returning -1, 0 or 1, like
-/// PriorityQueue2D.XYComparator:
-///   int XYCompare(const E&, const E&) const;  // X, then reverse Y, then id; never 0 for distinct items
-///   int XCompare(const E&, const E&) const;
-///   int YCompare(const E&, const E&) const;
+/// The Comparator type supplies three three-way comparisons (results of operator<=>, or any
+/// value that compares with 0), like PriorityQueue2D.XYComparator:
+///   XYCompare(const E&, const E&)  // X, then reverse Y, then id; never equal for distinct items
+///   XCompare(const E&, const E&)
+///   YCompare(const E&, const E&)
 /// E is copied into both sets, so it is normally a pointer to the market record.
 ///
 /// Java's iterator throws ConcurrentModificationException if the queue is changed other than
@@ -93,7 +93,7 @@ public:
         uncoveredElements_.insert(lastElementAdded);
         // The rest are uncovered only if strictly Y-greater than the last element added
         for (++it; it != xySortedElements_.end(); ++it) {
-            if (comparator_.YCompare(*it, lastElementAdded) == 1) {
+            if (comparator_.YCompare(*it, lastElementAdded) > 0) {
                 uncoveredElements_.insert(*it);
                 lastElementAdded = *it;
             }
@@ -150,7 +150,7 @@ private:
         auto it = xySortedElements_.upper_bound(element);
         const auto stop = nextHigher ? xySortedElements_.lower_bound(*nextHigher) : xySortedElements_.end();
         for (; it != stop; ++it) {
-            if (comparator_.YCompare(*it, lastElementAdded) == 1) {
+            if (comparator_.YCompare(*it, lastElementAdded) > 0) {
                 uncoveredElements_.insert(*it);
                 lastElementAdded = *it;
             }

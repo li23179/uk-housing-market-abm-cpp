@@ -25,7 +25,9 @@ add_executable(housing_tests
         support/statistics.cpp
         random/distributions_test.cpp
         utilities/utilities_test.cpp
-        config/config_test.cpp)
+        config/config_test.cpp
+        data/data_test.cpp
+        housing/housing_objects_test.cpp)
 target_include_directories(housing_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(housing_tests PRIVATE housing_core Catch2::Catch2WithMain)
 get_filename_component(HOUSING_REPO_ROOT ${PROJECT_SOURCE_DIR}/.. ABSOLUTE)

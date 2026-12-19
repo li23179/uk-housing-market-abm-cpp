@@ -91,6 +91,13 @@ add_library(housing_core
     src/utilities/pdf.cpp
     src/config/properties.cpp
     src/config/config.cpp
+    src/data/demographics.cpp
+    src/data/employment_income.cpp
+    src/data/wealth.cpp
+    src/data/government.cpp
+    src/data/house_sale_market.cpp
+    src/housing/payment_agreement.cpp
+    src/housing/housing_market_record.cpp
 )
 target_include_directories(housing_core PUBLIC src)
 target_link_libraries(housing_core PUBLIC housing_options housing_boost_math)

@@ -4,8 +4,8 @@
 // (housing.Model), so the dashboard and Python scripts can launch either one unchanged.
 //
 // Where the expected values come from: every expected string below was produced by the Java model
-// itself (running `housing.Model` with these arguments, or calling Java's Instant.toString() in
-// jshell), not written from memory. If a test here fails, the C++ behaves differently from Java.
+// itself (running `housing.Model` with these arguments), not written from memory. The one exception
+// is the default output folder's time stamp, which is formatted the C++ way (see its test). If a test here fails, the C++ behaves differently from Java.
 
 #include "cli/command_line.hpp"
 
@@ -13,7 +13,6 @@
 
 #include <chrono>
 #include <fstream>
-#include <ratio>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -22,7 +21,7 @@ using housing::cli::defaultOutputFolder;
 using housing::cli::helpText;
 using housing::cli::parse;
 
-using namespace std::chrono_literals; // 2026y, 10h, 10min, 123ms, 123456us, 100ns, ...
+using namespace std::chrono_literals; // 2026y, 10h, 10min, 123ms, 123456us, 7us, ...
 using std::chrono::December;
 using std::chrono::February;
 using std::chrono::January;
@@ -150,30 +149,16 @@ TEST_CASE("argument edge cases follow commons-cli", "[cli]") {
     }
 }
 
-// Java names the default output folder with Instant.now().toString(), which prints the fraction of
-// a second with 0, 3, 6 or 9 digits: as few as possible without losing precision. Each case below
-// covers one of those widths, plus the 1970 epoch and a leap day. Expected values were printed by
-// Java for the same instants with:
-//   "Results/" + Instant.ofEpochSecond(seconds, nanos).toString().replace(":", "-") + "/"
-TEST_CASE("default output folder matches Java Instant.toString()", "[cli]") {
+// Java names the default output folder with Instant.now().toString(). The C++ prints the same UTC
+// time with std::format, always to the microsecond (Java prints 0, 3, 6 or 9 digits).
+TEST_CASE("default output folder is the UTC time to the microsecond", "[cli]") {
     const auto tenTen = 10h + 10min; // time of day 10:10:00 on kTestDay
 
-    // no fraction: nothing printed after the seconds
-    CHECK(defaultOutputFolder(utc(kUnixEpoch, 0s)) == "Results/1970-01-01T00-00-00Z/");
-    // whole milliseconds: 3 digits
-    CHECK(defaultOutputFolder(utc(kTestDay, tenTen + 123ms)) == "Results/2026-12-16T10-10-00.123Z/");
-    // whole microseconds: 6 digits
+    CHECK(defaultOutputFolder(utc(kUnixEpoch, 0s)) == "Results/1970-01-01T00-00-00.000000Z/");
+    CHECK(defaultOutputFolder(utc(kTestDay, tenTen + 123ms)) == "Results/2026-12-16T10-10-00.123000Z/");
     CHECK(defaultOutputFolder(utc(kTestDay, tenTen + 123456us)) == "Results/2026-12-16T10-10-00.123456Z/");
     // last millisecond of a leap day
-    CHECK(defaultOutputFolder(utc(kLeapDay, 23h + 59min + 59s + 999ms)) == "Results/2024-02-29T23-59-59.999Z/");
-
-    if constexpr (std::ratio_less_equal_v<std::chrono::system_clock::period, std::nano>) {
-        // Nanosecond cases need a clock that stores nanoseconds (Linux). macOS's system clock only
-        // stores microseconds, so these instants cannot be represented there and are skipped.
-
-        // full nanoseconds: 9 digits
-        CHECK(defaultOutputFolder(utc(kTestDay, tenTen + 123456789ns)) == "Results/2026-12-16T10-10-00.123456789Z/");
-        // a tiny fraction: the leading zeros must be kept
-        CHECK(defaultOutputFolder(utc(kTestDay, tenTen + 100ns)) == "Results/2026-12-16T10-10-00.000000100Z/");
-    }
+    CHECK(defaultOutputFolder(utc(kLeapDay, 23h + 59min + 59s + 999ms)) == "Results/2024-02-29T23-59-59.999000Z/");
+    // leading zeros of the fraction are kept
+    CHECK(defaultOutputFolder(utc(kTestDay, tenTen + 7us)) == "Results/2026-12-16T10-10-00.000007Z/");
 }

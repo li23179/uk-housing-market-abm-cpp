@@ -14,31 +14,18 @@ namespace {
 /// Lower edges further than this from the equal-width position mean the file has variable widths.
 constexpr double kEqualWidthTolerance = 1.0e-9;
 
-/// CSVRecord.get(i): throws when the record has no such field.
-const std::string& field(const CsvRecord& record, std::size_t i) {
-    if (i >= record.size()) {
-        throw std::out_of_range("Index " + std::to_string(i) + " out of bounds for length " +
-                                std::to_string(record.size()));
-    }
-    return record[i];
-}
-
-/// Where the data starts: skip the leading comment lines the way BinnedDataDouble's
-/// BufferedReader loop does (lines end at "\n", "\r" or "\r\n").
+/// Where the data starts: the offset of the first line that is not a '#' comment.
 std::size_t skipCommentLines(std::string_view text) {
-    std::size_t pos = 0;
-    while (true) {
-        if (pos >= text.size()) throw std::runtime_error("binned data file has no data after its comment lines");
-        std::size_t eol = pos;
-        while (eol < text.size() && text[eol] != '\n' && text[eol] != '\r') ++eol;
-        if (eol == pos) throw std::runtime_error("binned data file has an empty line before its data");
-        if (text[pos] != '#') return pos;
-        pos = eol;
-        if (pos < text.size()) {
-            if (text[pos] == '\r' && pos + 1 < text.size() && text[pos + 1] == '\n') ++pos;
-            ++pos;
-        }
+    std::istringstream in{std::string(text)};
+    std::string line;
+    std::streampos lineStart = in.tellg();
+    while (std::getline(in, line)) {
+        if (!line.empty() && line.back() == '\r') line.pop_back();  // Windows line ending
+        if (line.empty()) throw std::runtime_error("binned data file has an empty line before its data");
+        if (line.front() != '#') return static_cast<std::size_t>(lineStart);
+        lineStart = in.tellg();
     }
+    throw std::runtime_error("binned data file has no data after its comment lines");
 }
 
 }  // namespace
@@ -64,19 +51,19 @@ BinnedDataDouble BinnedDataDouble::fromText(std::string_view text) {
 
     // Use the first record to set the first bin minimum and the bin width...
     const CsvRecord& first = records.front();
-    const double lowerEdge = parseDouble(field(first, 0));
-    const double upperEdge = parseDouble(field(first, 1));
+    const double lowerEdge = parseDouble(csvField(first, 0));
+    const double upperEdge = parseDouble(csvField(first, 1));
     data.setFirstBinMin(lowerEdge);
     data.setBinWidth(upperEdge - data.getSupportLowerBound());
     // ...before recording the explicit edges and actually adding it to the array
     data.binLowerEdges_.push_back(lowerEdge);
     data.binUpperEdges_.push_back(upperEdge);
-    data.add(parseDouble(field(first, 2)));
+    data.add(parseDouble(csvField(first, 2)));
     for (std::size_t r = 1; r < records.size(); ++r) {
         // Next records keep their own edges in case the CSV uses variable-width bins
-        data.binLowerEdges_.push_back(parseDouble(field(records[r], 0)));
-        data.binUpperEdges_.push_back(parseDouble(field(records[r], 1)));
-        data.add(parseDouble(field(records[r], 2)));
+        data.binLowerEdges_.push_back(parseDouble(csvField(records[r], 0)));
+        data.binUpperEdges_.push_back(parseDouble(csvField(records[r], 1)));
+        data.add(parseDouble(csvField(records[r], 2)));
     }
     data.preserveLegacyEqualWidthBehaviourWhenPossible();
     return data;

@@ -42,8 +42,9 @@ struct ParseResult {
 /// Parses the arguments that follow the program name. `now` is used for the default output folder.
 ParseResult parse(const std::vector<std::string>& args, std::chrono::system_clock::time_point now);
 
-/// Default output folder for a given time, matching Java's
-/// "Results/" + Instant.now().toString().replace(":", "-") + "/".
+/// Default output folder for a given time: "Results/<UTC time to the microsecond>Z/", as in
+/// Java's "Results/" + Instant.now().toString().replace(":", "-") + "/" but always with 6 digits
+/// after the seconds.
 std::string defaultOutputFolder(std::chrono::system_clock::time_point now);
 
 /// Usage text, byte-identical to the Java model's commons-cli HelpFormatter output.

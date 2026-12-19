@@ -1,7 +1,6 @@
 #include "cli/command_line.hpp"
 
-#include <array>
-#include <cstdio>
+#include <format>
 
 namespace housing::cli {
 
@@ -21,45 +20,12 @@ bool isKnownOption(std::string_view token) {
            token == kHelpOption;
 }
 
-/// Java's Instant.toString() prints the fraction of a second with 0, 3, 6 or 9 digits: as few as
-/// possible without losing precision. For example 0 ns -> "", 123000000 ns -> ".123",
-/// 123456000 ns -> ".123456", 123456789 ns -> ".123456789".
-std::string formatFraction(std::chrono::nanoseconds fraction) {
-    using namespace std::chrono;
-    using namespace std::chrono_literals;
-    if (fraction == 0ns) return "";
-    std::array<char, 16> buffer{}; // room for "." + 9 digits + terminator
-    if (fraction % 1ms == 0ns) {
-        std::snprintf(buffer.data(), buffer.size(), ".%03lld",
-                      static_cast<long long>(duration_cast<milliseconds>(fraction).count()));
-    } else if (fraction % 1us == 0ns) {
-        std::snprintf(buffer.data(), buffer.size(), ".%06lld",
-                      static_cast<long long>(duration_cast<microseconds>(fraction).count()));
-    } else {
-        std::snprintf(buffer.data(), buffer.size(), ".%09lld", static_cast<long long>(fraction.count()));
-    }
-    return buffer.data();
-}
-
 } // namespace
 
 std::string defaultOutputFolder(std::chrono::system_clock::time_point now) {
-    using namespace std::chrono;
-    // Split the time since 1970 (UTC, like Java's Instant) into a calendar date and a time of day.
-    const auto nanosSinceEpoch = duration_cast<nanoseconds>(now.time_since_epoch());
-    const auto day = floor<days>(nanosSinceEpoch);       // whole days since 1970-01-01
-    const year_month_day date{sys_days{day}};            // -> year, month, day
-    const hh_mm_ss<nanoseconds> time{nanosSinceEpoch - day}; // remainder -> hours, minutes, seconds, fraction
-
-    // Format as Java's ISO-8601 "2026-12-16T10:10:00", but with '-' instead of ':' because the Java
-    // code calls replace(":", "-") (':' is not allowed in Windows folder names).
-    std::array<char, 32> stamp{}; // room for "yyyy-mm-ddThh-mm-ss" + terminator
-    std::snprintf(stamp.data(), stamp.size(), "%04d-%02u-%02uT%02lld-%02lld-%02lld",
-                  static_cast<int>(date.year()), static_cast<unsigned>(date.month()),
-                  static_cast<unsigned>(date.day()), static_cast<long long>(time.hours().count()),
-                  static_cast<long long>(time.minutes().count()),
-                  static_cast<long long>(time.seconds().count()));
-    return "Results/" + std::string(stamp.data()) + formatFraction(time.subseconds()) + "Z/";
+    // ISO 8601 UTC time, to the microsecond (the finest every platform's clock offers), with '-'
+    // instead of ':' because ':' is not allowed in Windows folder names.
+    return std::format("Results/{:%Y-%m-%dT%H-%M-%S}Z/", std::chrono::floor<std::chrono::microseconds>(now));
 }
 
 ParseResult parse(const std::vector<std::string>& args, std::chrono::system_clock::time_point now) {
