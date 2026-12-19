@@ -42,9 +42,9 @@ noise, so those parts are compared with Java value by value.
 
 | Standard | Applies to | Verified by | Phases | Status |
 |---|---|---|---|---|
-| **Numerical identity**, C++ against Java | deterministic parts: command line, config, data loading, utilities, and later decisions given their random draws, mortgage maths, taxes, market clearing on fixed bids, output format | **Level 1**: Java reference dumps, exact (values read from files) or within 1e-13 relative (computed values) | 1, 2, 3, 4, 5, 6 | done for phases 1–4 |
+| **Numerical identity**, C++ against Java | deterministic parts: command line, config, data loading, utilities, and later decisions given their random draws, mortgage maths, taxes, market clearing on fixed bids, output format | **Level 1**: Java reference dumps, exact (values read from files) or within 1e-13 relative (computed values) | 1, 2, 3, 4, 5, 6 | done for phases 1–5 |
 | **Numerical identity**, C++ against itself | whole runs on one platform | **Level 4**: repeatability, run isolation, thread-count invariance | 7, 9 | from phase 7 |
-| **Distributional equivalence**, components | each random draw: which distribution and parameters | **Level 2**: KS and chi-square tests at fixed seeds | 2, 4 | done for phases 2 and 4 |
+| **Distributional equivalence**, components | each random draw: which distribution and parameters | **Level 2**: KS and chi-square tests at fixed seeds | 2, 4, 5 | done for phases 2, 4 and 5 |
 | **Distributional equivalence**, whole model | every output metric | **Level 3**: TOST equivalence test, 200 Java runs against 200 C++ runs | 7, 8, 10 | method ready and self-checked; runs from phase 7 |
 | **Relational alignment** | responses to policy and parameter changes | **Level 5**: the same experiment in both models gives effects of the same sign and size | 7, 10 | planned (no tooling yet) |
 
@@ -98,6 +98,7 @@ python3 -m scripts.python.cpp_port.java_reference_fixture --check   # fails if t
 | `utilities/priority_queue_2d.csv` | `PriorityQueue2D` operations with their inputs and Java's results, replayed by C++ | 47,761 | `tests/utilities/utilities_test.cpp` |
 | `data/<version>.csv` (v0, v4.0, v4.26) | `data.Demographics` monthly age distribution and expected households per band; `EmploymentIncome` on 401 ages × 20 percentiles; `Wealth` on 801 incomes × 20 propensities; `Government` tax and national insurance bands and rates; `HouseSaleMarket` reference sale and rental prices | about 26,000 per version | `tests/data/data_test.cpp` |
 | `agents/<version>.csv` (v0, v4.0, v4.26) | `Government` income tax and national insurance; `Bank` maximum price and every field of `requestApproval` for 252 borrowers × home/buy-to-let × 3 prices × 3 down payments, and a 7-month scenario of LTI limits, loans and interest rates; `HouseholdBehaviour`: the constructor, consumption, desired purchase price and rent, initial sale and rent prices, down payments, and the probabilities to buy rather than rent, to sell or buy an investment property, and price cuts, all given their random draws | about 32,000 per version | `tests/housing/agents_reference_test.cpp` |
+| `markets/<version>.csv` (v0, v4.0, v4.26) | the sale and rental markets on 4 scripted scenarios each (ordinary months; few price levels, so ties everywhere; over 100 and over 1,000 bids on one offer; every bid at the list price), 2 or 3 months per scenario: each offer's record id, yield and buy-to-let flag, each bid's id, the number on the market after every price change and withdrawal, and for every clearing the random draws it made, every transaction (offer, winning bid, price, in order), the bid-up counts and both queues left afterwards | about 9,300 per version | `tests/housing/markets_reference_test.cpp` |
 | `tests/fixtures/java_help.txt` | output of `housing.Model -help` | 1 file | `tests/cli/command_line_test.cpp` (byte for byte) |
 
 Every test also asserts how many rows it compared, so a test that silently compares nothing
@@ -144,14 +145,35 @@ only equivalent bugs remained.) The two undetected change nothing the model can 
 at the exact age where both give the same mortgage term, and not telling a landlord after the
 final rent payment (the tenancy ends in the same month, which tells the landlord anyway).
 
+**How the market dump makes clearing deterministic.** `MarketReferenceDump` generates its scenarios
+from fixed seeds and writes them out operation by operation, so the C++ test replays exactly the
+same offers, bids, price changes and withdrawals. The markets' generator records what clearing
+draws from it: a uniform for each bid-up count (commons-math samples `GeometricDistribution` by
+inverting its CDF at `nextDouble()`) and the bound and result of each `nextInt(n)` that picks
+among winning bids. The C++ markets take their draws from a `ClearingDraws` object; the test's
+gives back Java's choices, turning each uniform into a count with Boost.Math's geometric CDF (the
+smallest k with P(X ≤ k) ≥ u, as commons-math does), and fails if the C++ asks for a different
+kind of draw or a choice among a different number of bids. Transactions are recorded instead of
+completed on both sides, so the dump checks the mechanism; completing them is agent code, checked
+by `tests/housing/markets_test.cpp`. Everything compared matches Java exactly: ids, yields and
+prices, including bid-up prices (`price × BIDUP^n`).
+
+The market test was checked with 16 deliberate bugs, and detects all 16: a household buying its
+own house, `>` for `>=` against the bid-up price, buy-to-let bids using the quality queue, no
+log10 rescaling of the number of bids, failed bids dropped or only some retried, the price set
+before the offer leaves the queues, the highest bid not paying its own price, the winner's index
+not offset, single matches not counted, bid-up counts not reset each month, the yield queue not
+sorted or left stale by a price change, rental offers keeping a buy-to-let flag, the bid-up
+exponent off by one, and `MONTHS_UNDER_OFFER` ignored.
+
 **For later phases: separate the randomness from the logic.** Most model code is "draw a random
 number, then decide". Write the C++ (and the Java dump) so that the decision takes the draw as an
 argument. The decision is then deterministic and is checked here, exactly, while only the drawing
-is left to Level 2. Phase 4 did this for the agents (above). Candidates for later phases:
+is left to Level 2. Phases 4 and 5 did this for the agents and the markets (above). Candidates
+for later phases:
 
 | Phase | Deterministic part to dump from Java |
 |---|---|
-| 5 | market clearing on a recorded set of bids and offers, given the bid-up draws |
 | 6 | output file names, headers and number formatting |
 
 ### Level 2: random parts, statistically (distributional equivalence, components)
@@ -176,6 +198,7 @@ are called with the same meaning as the Java classes, which is where a port can 
 | geometric draws | `std::geometric_distribution(p)` counts failures before the first success, like commons-math | chi-square, 200,000 draws |
 | uniform on [0, 1) (`utilities::uniform01`, for every agent's uniform draw) | uniform, and never 1.0 | KS, 200,000 draws |
 | tenancy lengths (`tests/housing/agents_test.cpp`) | uniform over [TENANCY_LENGTH_MIN, TENANCY_LENGTH_MAX], both ends included, like Java's `MIN + nextInt(MAX - MIN + 1)` | chi-square, 100,000 draws |
+| clearing draws (`RandomClearingDraws`, `tests/housing/markets_test.cpp`) | bid-ups geometric at p = 0.9 (100 to 999 bids), none and no draw at p = 1, saturating at the smallest p; winners uniform over the n candidates, like Java's `nextInt(n)` | chi-square, 200,000 draws each |
 
 The tests use fixed seeds, so they never fail at random.
 
@@ -285,7 +308,7 @@ A phase is done when every check in its row passes.
 | 9 Parallel seeds | Level 4 thread-count invariance; TSan clean | numerical identity within C++ |
 | 10 Optimisation | Level 3 and Level 5 again; the calibration's validation loss within its seed-to-seed noise | distributional equivalence; relational alignment |
 
-Current status: phases 1, 2, 3 and 4 pass their gates.
+Current status: phases 1 to 5 pass their gates.
 
 ---
 

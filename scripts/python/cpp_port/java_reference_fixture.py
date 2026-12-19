@@ -16,6 +16,8 @@ directory, so every file path recorded in the dumps is repository-relative:
               insurance bands, reference prices
   agents/     housing.AgentReferenceDump, once per --versions config: taxes, the bank's mortgage
               calculations and limits, and every household decision given its random draws
+  markets/    housing.MarketReferenceDump, once per --versions config: the sale and rental markets
+              on scripted offers and bids, with the draws their clearing made
 
 Only deterministic code is dumped (decisions are dumped given their draws, from a scripted
 generator). The C++ port does not reproduce Java's random numbers or maths
@@ -93,6 +95,9 @@ def build_tree(stage: Path, classpath: str, versions: list[str], steps: int) -> 
         agent_args = [str(stage / "agents" / f"{version}.csv"), *data_args[1:]]
         java(classpath, "housing.AgentReferenceDump", *agent_args)
         commands.append(["housing.AgentReferenceDump", f"agents/{version}.csv", *agent_args[1:]])
+        market_args = [str(stage / "markets" / f"{version}.csv"), *data_args[1:]]
+        java(classpath, "housing.MarketReferenceDump", *market_args)
+        commands.append(["housing.MarketReferenceDump", f"markets/{version}.csv", *market_args[1:]])
 
     configs = sorted(p.relative_to(REPO_ROOT).as_posix() for p in VERSIONS_DIR.glob("*/config.properties"))
     java(classpath, "reference.ConfigReferenceDump", str(stage / "config" / "config_values.csv"), *configs)

@@ -9,11 +9,11 @@ What the Java model takes in, does and writes out, and how the port is validated
 statistically, are summarised under [The Java model](#the-java-model) and
 [Validating the port](#validating-the-port) below.
 
-**Status: Phase 4 (agents).** Done so far: command line, Config, utilities, random numbers and
+**Status: Phase 5 (markets).** Done so far: command line, Config, utilities, random numbers and
 distributions, the input data loaders, the house, payment agreement and market record objects,
-and the agents: households and their behaviour, the bank, the central bank, the government, the
-construction sector and demographics. The markets (phase 5) and statistics collectors (phase 6)
-are reached through the interfaces in `src/housing/market_interfaces.hpp`. The executable accepts
+the agents (households and their behaviour, the bank, the central bank, the government, the
+construction sector and demographics) and the sale and rental markets. The statistics collectors
+(phase 6) are reached through the interfaces in `src/housing/market_interfaces.hpp`. The executable accepts
 the same command-line options as the Java model, but does not run the simulation yet.
 
 ## Requirements
@@ -34,7 +34,7 @@ ctest --preset release            # run the tests
 ./build/release/housing-model -help
 ```
 
-Every test is labelled with the porting phase it belongs to (`phase1` to `phase4`), and with its
+Every test is labelled with the porting phase it belongs to (`phase1` to `phase5`), and with its
 area (`cli`, `config`, `data`, `agents`, `java-reference` and others):
 
 ```bash
@@ -94,21 +94,22 @@ cpp/
     data/              input data: demographics, income, wealth, tax bands, reference prices
     housing/           model objects (House, payment agreements, market records) and agents
                        (Household, HouseholdBehaviour, Bank, CentralBank, Government,
-                       Construction, Demographics); environment.hpp holds what a run shares
-                       with its agents; market_interfaces.hpp what they need from the
-                       markets and collectors
+                       Construction, Demographics), the sale and rental markets
+                       (housing_market.hpp); environment.hpp holds what a run shares with
+                       its agents; market_interfaces.hpp what agents and markets need from
+                       each other and from the collectors
     utilities/         BinnedData, Pdf, PriorityQueue2D, CSV and number parsing
   tests/
     cli/ config/ data/ housing/ utilities/   tests, mirroring src/
     random/            how the std and Boost.Math distributions are called
     support/           reading the Java reference dumps; goodness-of-fit statistics; a test
-                       environment for the agents (fake markets, fixed market statistics)
+                       environment for the agents (recording or real markets, fixed market
+                       statistics)
     fixtures/java-reference.tar.xz   Java reference dumps (deterministic parts only)
     fixtures/java_help.txt           `housing.Model -help` output captured from Java
 ```
 
-Later phases add the markets to `src/housing` and the statistics to `src/collectors`, mirroring
-the Java packages.
+Phase 6 adds the statistics collectors to `src/collectors`, mirroring the Java package.
 
 ## The Java model
 

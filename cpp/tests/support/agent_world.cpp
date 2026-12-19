@@ -53,7 +53,7 @@ void RecordingMarket::removeOffer(HouseOfferRecord& offer) {
     offers.remove_if([&offer](const HouseOfferRecord& r) { return &r == &offer; });
 }
 
-AgentWorld::AgentWorld(const std::string& version, std::uint64_t seed)
+AgentWorld::AgentWorld(const std::string& version, std::uint64_t seed, Markets markets)
     : config(versionConfig(version)),
       governmentData(config),
       referencePrices(config),
@@ -67,7 +67,20 @@ AgentWorld::AgentWorld(const std::string& version, std::uint64_t seed)
       bank(config, centralBank, rentalStats, creditSupply),
       saleMarket(true, housingStats, time),
       rentalMarket(false, housingStats, time),
-      env{config,        data,           rng,          government,  centralBank, bank, saleMarket,
-          rentalMarket,  housingStats,   rentalStats,  householdStats, time} {}
+      clearingDraws(rng),
+      realSaleMarket(config, recordIds, housingStats, time, clearingDraws, sales),
+      realRentalMarket(config, recordIds, housingStats, time, clearingDraws, lettings),
+      env{config,
+          data,
+          rng,
+          government,
+          centralBank,
+          bank,
+          markets == Markets::real ? static_cast<HousingMarketPort&>(realSaleMarket) : saleMarket,
+          markets == Markets::real ? static_cast<HousingMarketPort&>(realRentalMarket) : rentalMarket,
+          housingStats,
+          rentalStats,
+          householdStats,
+          time} {}
 
 }  // namespace housing::test

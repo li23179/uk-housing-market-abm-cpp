@@ -1,7 +1,8 @@
 #pragma once
 
-// Test support for the agents: a version's config, a complete Environment with fake markets and
-// fixed market statistics, and direct access to a household's state.
+// Test support for the agents: a version's config, a complete Environment with fixed market
+// statistics and either recording markets (which only keep what agents give them) or the real
+// markets, and direct access to a household's state.
 //
 // The fixed statistics are those of AgentReferenceDump's stubs, so the C++ agents see exactly
 // what the Java agents saw when the dump was made.
@@ -26,6 +27,7 @@
 #include "housing/government.hpp"
 #include "housing/house.hpp"
 #include "housing/household.hpp"
+#include "housing/housing_market.hpp"
 #include "housing/housing_market_record.hpp"
 #include "housing/market_interfaces.hpp"
 
@@ -129,6 +131,22 @@ private:
     std::int32_t nextId_ = 0;
 };
 
+/// Keeps every transaction a real market reports.
+class RecordingTransactions : public TransactionSink {
+public:
+    struct Transaction {
+        House* house;
+        Household* buyer;
+        double price;
+        std::int32_t nMatchedBids;
+    };
+    void recordTransaction(const HouseBidderRecord& purchase, const HouseOfferRecord& sale) override {
+        transactions.push_back(Transaction{&sale.getHouse(), purchase.getBidder(), sale.getPrice(),
+                                           static_cast<std::int32_t>(sale.getMatchedBids().size())});
+    }
+    std::vector<Transaction> transactions;
+};
+
 class RecordingHouseholdStats : public HouseholdStatsSink {
 public:
     void countNonBTLBidsAboveExpAvSalePrice(double) override { ++nonBTLBids; }
@@ -158,9 +176,15 @@ public:
     double totalPrincipal = 0.0;
 };
 
+/// Which markets the agents of an AgentWorld use.
+enum class Markets {
+    recording,  ///< saleMarket and rentalMarket: keep offers and bids, never clear
+    real,       ///< realSaleMarket and realRentalMarket (phase 5)
+};
+
 /// Everything one run's agents need, for a given input-data version.
 struct AgentWorld {
-    explicit AgentWorld(const std::string& version, std::uint64_t seed = 1);
+    explicit AgentWorld(const std::string& version, std::uint64_t seed = 1, Markets markets = Markets::recording);
 
     config::Config config;
     data::Government governmentData;
@@ -177,6 +201,12 @@ struct AgentWorld {
     std::int32_t time = 0;
     RecordingMarket saleMarket;
     RecordingMarket rentalMarket;
+    RecordIdPool recordIds;
+    RandomClearingDraws clearingDraws;
+    RecordingTransactions sales;
+    RecordingTransactions lettings;
+    HouseSaleMarket realSaleMarket;
+    HouseRentalMarket realRentalMarket;
     RecordingHouseholdStats householdStats;
     Environment env;
 };

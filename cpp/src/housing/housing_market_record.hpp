@@ -21,6 +21,16 @@ class House;
 class Household;
 class HouseBidderRecord;
 
+/// Numbers the market records of one run (Java: HousingMarketRecord's static id_pool, reset for
+/// each simulation). Offers and bids, on both markets, share one sequence starting at 0.
+class RecordIdPool {
+public:
+    [[nodiscard]] std::int32_t next() noexcept { return next_++; }
+
+private:
+    std::int32_t next_ = 0;
+};
+
 class HousingMarketRecord {
 public:
     HousingMarketRecord(std::int32_t id, double price) noexcept : price_(price), id_(id) {}
@@ -82,6 +92,7 @@ public:
 
     [[nodiscard]] House& getHouse() const noexcept { return *house_; }
     [[nodiscard]] std::vector<HouseBidderRecord*>& getMatchedBids() noexcept { return matchedBids_; }
+    [[nodiscard]] const std::vector<HouseBidderRecord*>& getMatchedBids() const noexcept { return matchedBids_; }
     [[nodiscard]] double getInitialListedPrice() const noexcept { return initialListedPrice_; }
     [[nodiscard]] std::int32_t gettInitialListing() const noexcept { return tInitialListing_; }
     /// True for a buy-to-let investor's investment property for sale (rental offers are false).

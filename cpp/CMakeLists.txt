@@ -106,6 +106,7 @@ add_library(housing_core
     src/housing/household.cpp
     src/housing/construction.cpp
     src/housing/demographics.cpp
+    src/housing/housing_market.cpp
 )
 target_include_directories(housing_core PUBLIC src)
 target_link_libraries(housing_core PUBLIC housing_options housing_boost_math)

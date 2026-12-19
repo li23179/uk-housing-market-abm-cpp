@@ -1,16 +1,17 @@
 #pragma once
 
 /// @file
-/// What the agents need from the markets and the statistics collectors, which come in later
-/// phases (markets in phase 5, collectors in phase 6). Java reaches them through static fields
-/// of Model (Model.houseSaleMarket, Model.housingMarketStats, ...); here each run hands its
-/// agents references to these interfaces, and tests hand them fakes.
+/// What the agents need from the markets, and what agents and markets need from the statistics
+/// collectors (phase 6). Java reaches them through static fields of Model (Model.houseSaleMarket,
+/// Model.housingMarketStats, ...); here each run hands its agents and markets references to these
+/// interfaces, and tests hand them fakes.
 
 #include <cstdint>
 
 namespace housing {
 
 class House;
+class HouseBidderRecord;
 class HouseOfferRecord;
 class Household;
 class MortgageAgreement;
@@ -26,6 +27,15 @@ public:
     /// Withdraw a listing; the record is invalid afterwards.
     virtual void removeOffer(HouseOfferRecord& offer) = 0;
     virtual void bid(Household& buyer, double price, bool BTLBid, double desiredDownPayment) = 0;
+};
+
+/// Where a market reports each completed transaction: collectors.HousingMarketStats (sales) or
+/// RentalMarketStats (lettings).recordTransaction. Called after both sides have completed it and,
+/// for a sale, before the house changes owner.
+class TransactionSink {
+public:
+    virtual ~TransactionSink() = default;
+    virtual void recordTransaction(const HouseBidderRecord& purchase, const HouseOfferRecord& sale) = 0;
 };
 
 /// What agents read from collectors.HousingMarketStats (the sale market's statistics).
