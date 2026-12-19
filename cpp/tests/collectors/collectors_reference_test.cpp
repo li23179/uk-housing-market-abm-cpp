@@ -113,13 +113,8 @@ struct Run {
         saleStats.setTransactionRecorder(&transactionRecorder);
         rentalStats.setTransactionRecorder(&transactionRecorder);
         householdStats.setMicroDataRecorder(&microDataRecorder);
-        // Model.init's order
-        centralBank.init();
-        bank.init();
-        saleStats.init();
-        rentalStats.init();
-        householdStats.init();
-        creditSupply.init();
+        // Each run builds its own world, initialised by the constructors (Java reuses its objects
+        // and calls init() on them before each run)
     }
 
     [[nodiscard]] RunCollectors collectors() const {

@@ -40,7 +40,8 @@ public:
     /// Where transactions are written, if they are (Java: Model.transactionRecorder). Not owned.
     void setTransactionRecorder(TransactionRecorder* recorder) noexcept { transactionRecorder_ = recorder; }
 
-    /// Start of a simulation: no sales, prices at their reference values, an HPI record of ones.
+    /// Start of a simulation: no sales, prices at their reference values, an HPI record of ones
+    /// (a new object starts there; call init() only to restart a simulation on the same object).
     virtual void init();
 
     /// Record bids and offers before clearing, and reset this month's counters.
@@ -181,6 +182,7 @@ public:
     RentalMarketStats(const config::Config& config, const data::HouseSaleMarket& referencePrices,
                       const HousingMarketStats& housingMarketStats, const std::int32_t& time);
 
+    /// As HousingMarketStats::init, plus full occupancy and yields at RENT_GROSS_YIELD.
     void init() override;
     void postClearingRecord(const housing::HousingMarket& market) override;
 
@@ -199,6 +201,7 @@ protected:
                           const housing::HouseOfferRecord& sale, const housing::MortgageAgreement* mortgage) override;
 
 private:
+    void initYields();
     const HousingMarketStats* housingMarketStats_;
     std::vector<double> avOccupancyPerQuality_;
     std::vector<double> avFlowYieldPerQuality_;

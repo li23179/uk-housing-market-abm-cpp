@@ -10,7 +10,9 @@
 
 namespace housing {
 
-Construction::Construction(Environment& env, Population& households) : env_(&env), households_(&households) {}
+Construction::Construction(Environment& env, Population& households) : env_(&env), households_(&households) {
+    init();
+}
 
 void Construction::init() {
     houses_.clear();

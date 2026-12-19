@@ -24,7 +24,8 @@ class CreditSupply : public housing::CreditSupplySink {
 public:
     CreditSupply(std::int32_t targetPopulation, std::int32_t rollingWindow);
 
-    /// Start of a simulation: no loans, no credit.
+    /// Start of a simulation: no loans, no credit
+    /// (a new object starts there; call init() only to restart a simulation on the same object).
     void init();
 
     /// Start of a month: reset this month's slot of the rolling window and its counters.

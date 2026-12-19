@@ -25,7 +25,9 @@ HousingMarketStats::HousingMarketStats(const config::Config& config, const std::
       nQualities_(config.derivedParams.N_QUALITIES),
       rollingWindow_(config.ROLLING_WINDOW_SIZE_FOR_CORE_INDICATORS),
       referencePricePerQuality_(referencePrices.begin(), referencePrices.begin() + config.derivedParams.N_QUALITIES),
-      nSalesArray_(static_cast<std::size_t>(config.ROLLING_WINDOW_SIZE_FOR_CORE_INDICATORS), 0) {}
+      nSalesArray_(static_cast<std::size_t>(config.ROLLING_WINDOW_SIZE_FOR_CORE_INDICATORS), 0) {
+    HousingMarketStats::init();
+}
 
 std::size_t HousingMarketStats::quality(std::int32_t q) const {
     return static_cast<std::size_t>(q);
@@ -275,10 +277,17 @@ double HousingMarketStats::getAvReferencePrice() const {
 RentalMarketStats::RentalMarketStats(const config::Config& config, const data::HouseSaleMarket& referencePrices,
                                      const HousingMarketStats& housingMarketStats, const std::int32_t& time)
     : HousingMarketStats(config, referencePrices.getReferenceRentalPricePerQuality(), time),
-      housingMarketStats_(&housingMarketStats) {}
+      housingMarketStats_(&housingMarketStats) {
+    // The base constructor has initialised the market statistics, with the rents
+    initYields();
+}
 
 void RentalMarketStats::init() {
     HousingMarketStats::init();
+    initYields();
+}
+
+void RentalMarketStats::initYields() {
     const auto n = static_cast<std::size_t>(config().derivedParams.N_QUALITIES);
     avOccupancyPerQuality_.assign(n, 1.0);
     avFlowYieldPerQuality_.assign(n, config().RENT_GROSS_YIELD);

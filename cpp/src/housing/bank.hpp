@@ -36,8 +36,8 @@ public:
     Bank(const config::Config& config, const CentralBank& centralBank, const RentalMarketStatsView& rentalMarketStats,
          CreditSupplySink& creditSupply);
 
-    /// Start of a simulation: no mortgages, initial rate, limits and counters. The central bank
-    /// must be initialised first.
+    /// Start of a simulation: no mortgages, initial rate, limits and counters
+    /// (a new object starts there; call init() only to restart a simulation on the same object). The central bank must be initialised first.
     void init();
 
     /// Monthly update: a new interest rate from this month's credit demand, then reset counters.

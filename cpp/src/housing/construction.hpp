@@ -23,7 +23,8 @@ class Construction : public IHouseOwner {
 public:
     Construction(Environment& env, Population& households);
 
-    /// Start of a simulation: no houses.
+    /// Start of a simulation: no houses
+    /// (a new object starts there; call init() only to restart a simulation on the same object).
     void init();
 
     /// One month: cut the price of its unsold houses by 5%, then build up to the target stock.

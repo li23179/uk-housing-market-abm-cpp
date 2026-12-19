@@ -28,7 +28,8 @@ public:
     /// Where micro data are written (Java: Model.microDataRecorder). Not owned; null for none.
     void setMicroDataRecorder(MicroDataRecorder* recorder) noexcept { microDataRecorder_ = recorder; }
 
-    /// Start of a simulation: no cash flows or wealth counted.
+    /// Start of a simulation: no cash flows or wealth counted
+    /// (a new object starts there; call init() only to restart a simulation on the same object).
     void init();
 
     /// End of a month (after both markets have cleared): go through every household, and pass this

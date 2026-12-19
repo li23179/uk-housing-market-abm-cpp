@@ -14,7 +14,7 @@ class CentralBank {
 public:
     explicit CentralBank(const config::Config& config) : config_(&config) { init(); }
 
-    /// Set the initial policy from the config.
+    /// Set the initial policy from the config (a new object starts there; call init() only to restart a simulation on the same object).
     void init();
 
     /// The central bank's policy, run monthly. Empty, as in Java (where it receives the core

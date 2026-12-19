@@ -53,8 +53,7 @@ std::string readFile(const std::filesystem::path& path) {
 
 TEST_CASE("market statistics start from the reference prices and an HPI of 1", "[phase6][collectors]") {
     AgentWorld w("v4.26");
-    HousingMarketStats stats(w.config, w.referencePrices, w.time);
-    stats.init();
+    HousingMarketStats stats(w.config, w.referencePrices, w.time);  // the constructor initialises
     const auto& reference = w.referencePrices.getReferencePricePerQuality();
     double sum = 0.0;
     for (std::int32_t q = 0; q < w.config.derivedParams.N_QUALITIES; ++q) sum += reference[static_cast<std::size_t>(q)];
@@ -73,7 +72,6 @@ TEST_CASE("market statistics start from the reference prices and an HPI of 1", "
 TEST_CASE("a month of sales updates the averages, the HPI and its growth", "[phase6][collectors]") {
     AgentWorld w("v4.26");
     HousingMarketStats stats(w.config, w.referencePrices, w.time);
-    stats.init();
     EmptyMarket empty(w);
     const auto& reference = w.referencePrices.getReferencePricePerQuality();
     const double alpha = w.config.derivedParams.SMOOTHING_FACTOR;
@@ -121,14 +119,21 @@ TEST_CASE("a month of sales updates the averages, the HPI and its growth", "[pha
     CHECK(stats.getnSales() == 0);
     CHECK(stats.getHPI() == 2.0);
     CHECK(stats.getAvSalePrice() == 0.0);
+
+    // init() restarts a simulation on the same object: back to the reference prices
+    stats.init();
+    CHECK(stats.getHPI() == 1.0);
+    CHECK(stats.getnSales() == 0);
+    CHECK(stats.getExpAvSalePrice() == expAvSalePrice0);
+    CHECK(stats.getExpAvSalePriceForQuality(0) == reference[0]);
+    CHECK(stats.getExpAvMonthsOnMarket() == 0.0);
+    CHECK(stats.getAnnualHPA() == 0.0);
 }
 
 TEST_CASE("rental statistics give occupancy and yields per quality", "[phase6][collectors]") {
     AgentWorld w("v4.26");
     HousingMarketStats sale(w.config, w.referencePrices, w.time);
     RentalMarketStats rental(w.config, w.referencePrices, sale, w.time);
-    sale.init();
-    rental.init();
     CHECK(rental.getExpAvFlowYield() == w.config.RENT_GROSS_YIELD);
     CHECK(rental.getAvOccupancyForQuality(0) == 1.0);
     CHECK(rental.getExpAvSalePriceForQuality(2) == w.referencePrices.getReferenceRentalPricePerQuality()[2]);
@@ -148,10 +153,8 @@ TEST_CASE("rental statistics give occupancy and yields per quality", "[phase6][c
 TEST_CASE("bids at or above the average price of the lowest quality are counted", "[phase6][collectors]") {
     AgentWorld w("v4.26");
     HousingMarketStats sale(w.config, w.referencePrices, w.time);
-    sale.init();
     Population households;
     HouseholdStats stats(w.config, households, sale, w.time);
-    stats.init();
     const double average = sale.getExpAvSalePriceForQuality(0);
     stats.countNonBTLBidsAboveExpAvSalePrice(average);  // at the average: counted
     stats.countNonBTLBidsAboveExpAvSalePrice(std::nextafter(average, 0.0));
@@ -175,8 +178,6 @@ TEST_CASE("credit statistics: new loans by type and twelve-month credit growth",
     AgentWorld w("v4.26");
     CreditSupply credit(w.config.TARGET_POPULATION, w.config.ROLLING_WINDOW_SIZE_FOR_CORE_INDICATORS);
     Bank bank(w.config, w.centralBank, w.rentalStats, credit);
-    bank.init();
-    credit.init();
     const Borrower ftb{true, 30.0, 4000.0, 48000.0, 4.5, 50000.0, true};
     const Borrower mover{false, 45.0, 5000.0, 60000.0, 4.5, 100000.0, false};
 
@@ -209,6 +210,12 @@ TEST_CASE("credit statistics: new loans by type and twelve-month credit growth",
     CHECK(credit.getnNewFTBMortgages() == 0);
     // Month 12 reused month 0's slot of the rolling window (of 6 months), so its loans are gone
     CHECK(credit.getnNewMortgagesArray()[0] == 0);
+
+    // init() restarts a simulation on the same object: no loans, no credit
+    credit.init();
+    CHECK(credit.getTotalOOCredit() == 0.0);
+    CHECK(credit.getOO_ltv()[1].empty());
+    CHECK(credit.getnNewMortgagesArray()[1] == 0);
 }
 
 TEST_CASE("core indicator helpers follow Java's arithmetic", "[phase6][collectors]") {

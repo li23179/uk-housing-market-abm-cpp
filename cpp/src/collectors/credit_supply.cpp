@@ -21,6 +21,7 @@ CreditSupply::CreditSupply(std::int32_t targetPopulation, std::int32_t rollingWi
         oo_ltv_[i].reserve(capacity);
         oo_lti_[i].reserve(capacity);
     }
+    init();
 }
 
 void CreditSupply::init() {

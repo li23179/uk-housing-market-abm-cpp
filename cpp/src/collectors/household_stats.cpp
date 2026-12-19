@@ -12,7 +12,9 @@ using housing::Household;
 
 HouseholdStats::HouseholdStats(const config::Config& config, const housing::Population& households,
                                const HousingMarketStats& housingMarketStats, const std::int32_t& time)
-    : config_(&config), households_(&households), housingMarketStats_(&housingMarketStats), time_(&time) {}
+    : config_(&config), households_(&households), housingMarketStats_(&housingMarketStats), time_(&time) {
+    init();
+}
 
 void HouseholdStats::init() {
     nNonBTLBidsAboveExpAvSalePriceCounter_ = 0;
