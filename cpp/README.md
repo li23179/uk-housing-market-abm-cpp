@@ -34,6 +34,18 @@ ctest --preset release            # run the tests
 ./build/release/housing-model -help
 ```
 
+Every test is labelled with the porting phase it belongs to (`phase1` to `phase4`), and with its
+area (`cli`, `config`, `data`, `agents`, `java-reference` and others):
+
+```bash
+ctest --preset release -L phase4                        # only phase 4's tests
+ctest --preset release -L java-reference                # only the comparisons with Java
+ctest --preset release --print-labels                   # list the labels
+tests/run_by_phase.sh --preset release                  # every phase, with a heading per phase
+./build/release/tests/housing_tests "[phase3]" -s       # the same with Catch2, printing every check
+./build/release/tests/housing_tests --list-tests "[phase2]"
+```
+
 | Preset | What it is for |
 |---|---|
 | `release` | Optimised build, the one to run and benchmark |

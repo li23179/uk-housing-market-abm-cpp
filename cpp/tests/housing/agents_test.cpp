@@ -57,7 +57,7 @@ std::unique_ptr<Household> makeHousehold(AgentWorld& w, std::int32_t id, const P
 
 }  // namespace
 
-TEST_CASE("banded percentage charges each band's rate on the income inside it", "[agents]") {
+TEST_CASE("banded percentage charges each band's rate on the income inside it", "[phase4][agents]") {
     // f(x) = p1 x1 + p2 (x - x1) for x between x1 and x2
     const std::vector<double> bands{0.0, 100.0, 1000.0};
     const std::vector<double> rates{0.1, 0.3, 0.5};
@@ -68,7 +68,7 @@ TEST_CASE("banded percentage charges each band's rate on the income inside it", 
     CHECK(Government::bandedPercentage(-10.0, bands, rates, 0.0) == 0.0);
 }
 
-TEST_CASE("the bank applies the tighter of its own and the central bank's limits", "[agents]") {
+TEST_CASE("the bank applies the tighter of its own and the central bank's limits", "[phase4][agents]") {
     // In the shipped configs the bank's home mover LTV equals the central bank's, so the Java
     // comparison cannot tell which one is used: tighten the central bank's
     AgentWorld w("v4.26");
@@ -84,7 +84,7 @@ TEST_CASE("the bank applies the tighter of its own and the central bank's limits
     CHECK(w.bank.requestApproval(p.borrower(), 200000.0, 0.0, false).principal <= 0.4 * 200000.0);
 }
 
-TEST_CASE("a household in social housing bids for a home or a tenancy", "[agents]") {
+TEST_CASE("a household in social housing bids for a home or a tenancy", "[phase4][agents]") {
     AgentWorld w("v4.26");
     for (std::int32_t id = 1; id <= 50; ++id) {
         Household h(w.env, id, 25.0 + id);
@@ -102,7 +102,7 @@ TEST_CASE("a household in social housing bids for a home or a tenancy", "[agents
     for (const auto& bid : w.rentalMarket.bids) CHECK(bid.price > 0.0);
 }
 
-TEST_CASE("buying with a mortgage, paying it, and selling the house", "[agents]") {
+TEST_CASE("buying with a mortgage, paying it, and selling the house", "[phase4][agents]") {
     AgentWorld w("v4.26");
     Profile p;
     p.ftb = true;
@@ -153,7 +153,7 @@ TEST_CASE("buying with a mortgage, paying it, and selling the house", "[agents]"
     CHECK(buyer->isInSocialHousing());
 }
 
-TEST_CASE("a tenancy: let, pay rent every month, and end", "[agents]") {
+TEST_CASE("a tenancy: let, pay rent every month, and end", "[phase4][agents]") {
     AgentWorld w("v4.26");
     Profile p;
     p.income = 50000.0;
@@ -192,7 +192,7 @@ TEST_CASE("a tenancy: let, pay rent every month, and end", "[agents]") {
     CHECK(w.saleMarket.bids.size() + w.rentalMarket.bids.size() == 1U);
 }
 
-TEST_CASE("inheritance moves the houses, evicts tenants and passes on the balance", "[agents]") {
+TEST_CASE("inheritance moves the houses, evicts tenants and passes on the balance", "[phase4][agents]") {
     AgentWorld w("v4.26");
     Profile p;
     p.balance = 70000.0;
@@ -221,7 +221,7 @@ TEST_CASE("inheritance moves the houses, evicts tenants and passes on the balanc
     CHECK(heir->getNProperties() == 2);
 }
 
-TEST_CASE("construction builds the target stock and gives every house to a household", "[agents]") {
+TEST_CASE("construction builds the target stock and gives every house to a household", "[phase4][agents]") {
     AgentWorld w("v4.26");
     Population households;
     for (std::int32_t id = 1; id <= 200; ++id) households.push_back(std::make_unique<Household>(w.env, id, 20.0 + id % 60));
@@ -243,7 +243,7 @@ TEST_CASE("construction builds the target stock and gives every house to a house
     CHECK(construction.getnNewBuild() == 0);
 }
 
-TEST_CASE("demographics creates the expected population and keeps it near the target", "[agents]") {
+TEST_CASE("demographics creates the expected population and keeps it near the target", "[phase4][agents]") {
     AgentWorld w("v4.26");
     Population households;
     Demographics demographics(w.env, w.demographicsData, households);
@@ -268,7 +268,7 @@ TEST_CASE("demographics creates the expected population and keeps it near the ta
     CHECK(size < 1.05 * expected);
 }
 
-TEST_CASE("Level 2: the agents' samplers draw from the intended distributions", "[agents][statistics]") {
+TEST_CASE("Level 2: the agents' samplers draw from the intended distributions", "[phase4][agents][statistics]") {
     // Fixed seeds, alpha = 0.001, as the other Level 2 tests
     SECTION("uniform01 is uniform on [0, 1) and never 1") {
         std::mt19937_64 rng(20261219);

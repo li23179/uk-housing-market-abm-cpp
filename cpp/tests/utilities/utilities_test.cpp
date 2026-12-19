@@ -36,7 +36,7 @@ constexpr double kComputed = 1e-13;    ///< relative tolerance for a few floatin
 constexpr double kIntegrated = 1e-9;   ///< for the Pdf's numerically integrated inverse CDF
 }  // namespace
 
-TEST_CASE("BinnedDataDouble and Pdf built from the model's data files match Java", "[utilities][java-reference]") {
+TEST_CASE("BinnedDataDouble and Pdf built from the model's data files match Java", "[phase2][utilities][java-reference]") {
     struct Loaded {
         std::unique_ptr<BinnedDataDouble> data;
         std::unique_ptr<Pdf> pdf;
@@ -125,7 +125,7 @@ TEST_CASE("BinnedDataDouble and Pdf built from the model's data files match Java
     CHECK(checked == 35904);  // every row of the dump
 }
 
-TEST_CASE("BinnedDataDouble keeps explicit edges only for variable-width files", "[utilities]") {
+TEST_CASE("BinnedDataDouble keeps explicit edges only for variable-width files", "[phase2][utilities]") {
     SECTION("equal widths: the printed upper edges are ignored, as in Java") {
         const auto data = BinnedDataDouble::fromText("# comment\n# another\n0,1,0.1\n1,2,0.2\n2,5,0.7\n");
         CHECK(data.size() == 3);
@@ -155,7 +155,7 @@ TEST_CASE("BinnedDataDouble keeps explicit edges only for variable-width files",
     }
 }
 
-TEST_CASE("Pdf rejects all-zero data and probabilities outside [0, 1)", "[utilities]") {
+TEST_CASE("Pdf rejects all-zero data and probabilities outside [0, 1)", "[phase2][utilities]") {
     CHECK_THROWS_AS(Pdf(BinnedDataDouble::fromText("0,1,0\n1,2,0\n")), std::logic_error);
     const Pdf pdf(BinnedDataDouble::fromText("0,1,0\n1,2,1\n2,3,0\n"), 101);
     CHECK(pdf.getSupportLowerBound() == 1.0);  // leading and trailing zero bins are cut
@@ -167,7 +167,7 @@ TEST_CASE("Pdf rejects all-zero data and probabilities outside [0, 1)", "[utilit
     CHECK_THROWS_AS(pdf.inverseCumulativeProbability(-0.1), std::invalid_argument);
 }
 
-TEST_CASE("CSV reading follows commons-csv 1.1 EXCEL format", "[utilities][csv]") {
+TEST_CASE("CSV reading follows commons-csv 1.1 EXCEL format", "[phase2][utilities][csv]") {
     // Expected values observed by running commons-csv 1.1 on the same inputs.
     using Records = std::vector<CsvRecord>;
     CHECK(parseExcelCsv("1,2,3\n\n4,5,6\n") == Records{{"1", "2", "3"}, {""}, {"4", "5", "6"}});
@@ -268,7 +268,7 @@ void replayQueue(const std::vector<ReferenceRow>& rows, MismatchLog& log) {
 
 }  // namespace
 
-TEST_CASE("PriorityQueue2D replays Java's operation sequence exactly", "[utilities][priority-queue][java-reference]") {
+TEST_CASE("PriorityQueue2D replays Java's operation sequence exactly", "[phase2][utilities][priority-queue][java-reference]") {
     std::map<jint, std::vector<ReferenceRow>> bySeed;
     for (ReferenceRow& row : readReference("utilities/priority_queue_2d.csv")) {
         bySeed[std::stoi(field(parseCase(row.caseName), "seed"))].push_back(std::move(row));

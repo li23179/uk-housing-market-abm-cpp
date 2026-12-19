@@ -39,7 +39,7 @@ bool close(double expected, double actual, double relative) {
 //        outside source rather than against itself.
 // Fails: if Boost.Math is set up wrongly (e.g. a policy that trades accuracy for speed) or the
 //        wrong header/distribution is used.
-TEST_CASE("Boost.Math normal quantiles match an independent implementation", "[distributions]") {
+TEST_CASE("Boost.Math normal quantiles match an independent implementation", "[phase2][distributions]") {
     const boost::math::normal z;  // mean 0, standard deviation 1
     CHECK(boost::math::quantile(z, 0.5) == 0.0);                                // the median is exactly 0
     CHECK(close(1.9599639845400534, boost::math::quantile(z, 0.975), 1e-14));  // the familiar 1.96
@@ -61,7 +61,7 @@ TEST_CASE("Boost.Math normal quantiles match an independent implementation", "[d
 // Fails: if the parameters are passed in the wrong order or with another meaning (e.g. the
 //        variance instead of the standard deviation, or exp(scale) instead of scale).
 TEST_CASE("Boost.Math lognormal(scale, shape) is commons-math's LogNormalDistribution(scale, shape)",
-          "[distributions]") {
+          "[phase2][distributions]") {
     // The standard log-normal, then values from the configs: house prices (v3.x), first-time-buyer
     // downpayments, and a rental-price scale
     for (const auto& [scale, shape] : {std::pair{0.0, 1.0}, {12.5485368828, 0.4709218593}, {10.35, 0.898},
@@ -100,7 +100,7 @@ TEST_CASE("Boost.Math lognormal(scale, shape) is commons-math's LogNormalDistrib
 // Fails: if std::lognormal_distribution read (scale, shape) differently from Boost.Math and
 //        commons-math. The KS test notices a shift or spread error of a few percent.
 TEST_CASE("std::lognormal_distribution(scale, shape) samples Boost.Math's lognormal(scale, shape)",
-          "[distributions][statistics]") {
+          "[phase2][distributions][statistics]") {
     const double scale = 12.5485368828, shape = 0.4709218593;  // house prices, v3.x configs
     const boost::math::lognormal reference(scale, shape);
     std::mt19937_64 rng(17);
@@ -126,7 +126,7 @@ TEST_CASE("std::lognormal_distribution(scale, shape) samples Boost.Math's lognor
 // Note:  std::geometric_distribution needs p < 1, but Java uses p = 1 when an offer has fewer
 //        than 100 bids. The market code must return 0 for p = 1 itself (VERIFICATION.md).
 TEST_CASE("std::geometric_distribution counts failures before the first success, like commons-math",
-          "[distributions][statistics]") {
+          "[phase2][distributions][statistics]") {
     const double p = 0.25;
     std::mt19937_64 rng(23);
     std::geometric_distribution<std::int32_t> dist(p);

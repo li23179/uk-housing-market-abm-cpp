@@ -45,7 +45,7 @@ constexpr double kSolverAbsolute = 1e-8;
 
 }  // namespace
 
-TEST_CASE("data loaders match Java for v0, v4.0 and v4.26", "[data][java-reference]") {
+TEST_CASE("data loaders match Java for v0, v4.0 and v4.26", "[phase3][data][java-reference]") {
     Differences differences;
     std::size_t total = 0;
     for (const std::string version : {"v0", "v4.0", "v4.26"}) {
@@ -141,7 +141,7 @@ TEST_CASE("data loaders match Java for v0, v4.0 and v4.26", "[data][java-referen
     CHECK(total > 75000);
 }
 
-TEST_CASE("bands and rates files are read strictly", "[data]") {
+TEST_CASE("bands and rates files are read strictly", "[phase3][data]") {
     const auto dir = std::filesystem::temp_directory_path() / "housing-data-test";
     std::filesystem::create_directories(dir);
     const auto write = [&](const std::string& text) {
@@ -159,7 +159,7 @@ TEST_CASE("bands and rates files are read strictly", "[data]") {
     std::filesystem::remove_all(dir);
 }
 
-TEST_CASE("income and wealth files must have data after the header", "[data]") {
+TEST_CASE("income and wealth files must have data after the header", "[phase3][data]") {
     const auto dir = std::filesystem::temp_directory_path() / "housing-data-test-2";
     std::filesystem::create_directories(dir);
     const auto file = dir / "joint.csv";

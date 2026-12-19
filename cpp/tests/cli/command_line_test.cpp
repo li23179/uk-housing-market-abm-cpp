@@ -52,7 +52,7 @@ namespace {
 
 // The fixture file java_help.txt is the exact output of `java housing.Model -help`, captured from
 // the Java model. Comparing byte by byte catches any difference in wording, spacing or line breaks.
-TEST_CASE("help text is byte-identical to the Java model's -help output", "[cli]") {
+TEST_CASE("help text is byte-identical to the Java model's -help output", "[phase1][cli]") {
     std::ifstream file(std::string(HOUSING_TEST_FIXTURE_DIR) + "/java_help.txt", std::ios::binary);
     REQUIRE(file.good()); // stop here if the fixture is missing, rather than comparing with ""
     std::stringstream javaHelp;
@@ -62,7 +62,7 @@ TEST_CASE("help text is byte-identical to the Java model's -help output", "[cli]
 
 // With no arguments, Java uses src/main/resources/config.properties and writes to
 // Results/<current time>/ (see Model.handleInputArguments).
-TEST_CASE("defaults match the Java model", "[cli]") {
+TEST_CASE("defaults match the Java model", "[phase1][cli]") {
     const auto result = parseArgs({});
     REQUIRE(result.ok);
     CHECK(result.arguments.configFile == "src/main/resources/config.properties");
@@ -72,7 +72,7 @@ TEST_CASE("defaults match the Java model", "[cli]") {
 }
 
 // The normal way the dashboard and scripts call the model.
-TEST_CASE("all options are parsed", "[cli]") {
+TEST_CASE("all options are parsed", "[phase1][cli]") {
     const auto result = parseArgs({ "-configFile", "cfg/a.properties", "-outputFolder", "out/run", "-dev" });
     REQUIRE(result.ok);
     CHECK(result.arguments.configFile == "cfg/a.properties");
@@ -81,7 +81,7 @@ TEST_CASE("all options are parsed", "[cli]") {
 }
 
 // Java only appends '/' when it is missing, so it must not become "out/run//".
-TEST_CASE("an output folder that already ends with '/' is kept as is", "[cli]") {
+TEST_CASE("an output folder that already ends with '/' is kept as is", "[phase1][cli]") {
     const auto result = parseArgs({ "-outputFolder", "out/run/" });
     REQUIRE(result.ok);
     CHECK(result.arguments.outputFolder == "out/run/");
@@ -89,7 +89,7 @@ TEST_CASE("an output folder that already ends with '/' is kept as is", "[cli]") 
 
 // Note: a Catch2 test name must not start with '-' (CTest passes the name to the test runner,
 // which would read it as an option), hence "help option" rather than "-help".
-TEST_CASE("help option is recognised alongside other options", "[cli]") {
+TEST_CASE("help option is recognised alongside other options", "[phase1][cli]") {
     const auto result = parseArgs({ "-dev", "-help" });
     REQUIRE(result.ok);
     CHECK(result.arguments.help);
@@ -97,7 +97,7 @@ TEST_CASE("help option is recognised alongside other options", "[cli]") {
 
 // The error messages are those of Apache commons-cli 1.4, which the Java model uses. They were
 // checked by running the Java model with the same bad arguments.
-TEST_CASE("errors use the same messages as commons-cli", "[cli]") {
+TEST_CASE("errors use the same messages as commons-cli", "[phase1][cli]") {
     SECTION("unknown option") {
         const auto result = parseArgs({ "-bogus" });
         CHECK_FALSE(result.ok);
@@ -129,7 +129,7 @@ TEST_CASE("errors use the same messages as commons-cli", "[cli]") {
 }
 
 // Unusual inputs, handled the way commons-cli handles them so both programs agree.
-TEST_CASE("argument edge cases follow commons-cli", "[cli]") {
+TEST_CASE("argument edge cases follow commons-cli", "[phase1][cli]") {
     SECTION("a value starting with '-' that is not an option is taken as the value") {
         const auto result = parseArgs({ "-configFile", "-weird.properties" });
         REQUIRE(result.ok);
@@ -151,7 +151,7 @@ TEST_CASE("argument edge cases follow commons-cli", "[cli]") {
 
 // Java names the default output folder with Instant.now().toString(). The C++ prints the same UTC
 // time with std::format, always to the microsecond (Java prints 0, 3, 6 or 9 digits).
-TEST_CASE("default output folder is the UTC time to the microsecond", "[cli]") {
+TEST_CASE("default output folder is the UTC time to the microsecond", "[phase1][cli]") {
     const auto tenTen = 10h + 10min; // time of day 10:10:00 on kTestDay
 
     CHECK(defaultOutputFolder(utc(kUnixEpoch, 0s)) == "Results/1970-01-01T00-00-00.000000Z/");

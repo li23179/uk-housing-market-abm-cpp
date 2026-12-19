@@ -66,7 +66,7 @@ bool mentions(const std::string& message, const std::string& what) { return mess
 
 }  // namespace
 
-TEST_CASE("Config values match Java for every config version", "[config][java-reference]") {
+TEST_CASE("Config values match Java for every config version", "[phase2][config][java-reference]") {
     std::map<std::string, Config> configs;
     std::map<std::string, std::set<std::string>> fieldsSeen;
     MismatchLog log;
@@ -115,7 +115,7 @@ TEST_CASE("Config values match Java for every config version", "[config][java-re
     }
 }
 
-TEST_CASE("Config refuses bad, missing and unknown parameters, naming all of them", "[config]") {
+TEST_CASE("Config refuses bad, missing and unknown parameters, naming all of them", "[phase2][config]") {
     CHECK(loadError(v426With("SEED", "SEED = 1")).empty());
     CHECK(loadError(v426With("SEED", "SEED = 7  ")).empty());  // values are trimmed
 
@@ -142,7 +142,7 @@ TEST_CASE("Config refuses bad, missing and unknown parameters, naming all of the
     CHECK_FALSE(mentions(good.DATA_TAX_RATES, "\""));  // quotes removed
 }
 
-TEST_CASE("Properties reads the .properties format", "[config][properties]") {
+TEST_CASE("Properties reads the .properties format", "[phase2][config][properties]") {
     const Properties p = Properties::parse(
             "# comment\n"
             "! also a comment\n"
@@ -184,7 +184,7 @@ TEST_CASE("Properties reads the .properties format", "[config][properties]") {
     CHECK_THROWS_AS(Properties::parse("x = \\u12"), std::invalid_argument);
 }
 
-TEST_CASE("parseInt32 accepts integers only", "[config][number-parsing]") {
+TEST_CASE("parseInt32 accepts integers only", "[phase2][config][number-parsing]") {
     CHECK(parseInt32("0") == 0);
     CHECK(parseInt32("-0") == 0);
     CHECK(parseInt32("+0300") == 300);
@@ -197,7 +197,7 @@ TEST_CASE("parseInt32 accepts integers only", "[config][number-parsing]") {
     }
 }
 
-TEST_CASE("parseDouble accepts numbers only", "[config][number-parsing]") {
+TEST_CASE("parseDouble accepts numbers only", "[phase2][config][number-parsing]") {
     CHECK(parseDouble("1") == 1.0);
     CHECK(parseDouble("  +2.5e1\t") == 25.0);
     CHECK(parseDouble(".5") == 0.5);

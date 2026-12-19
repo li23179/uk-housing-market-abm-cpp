@@ -144,7 +144,7 @@ std::map<std::string, double> replayBankScenario(AgentWorld& w) {
 
 }  // namespace
 
-TEST_CASE("agents match Java for v0, v4.0 and v4.26", "[agents][java-reference]") {
+TEST_CASE("agents match Java for v0, v4.0 and v4.26", "[phase4][agents][java-reference]") {
     Differences differences;
     std::size_t total = 0;
     for (const std::string version : {"v0", "v4.0", "v4.26"}) {

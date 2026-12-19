@@ -41,7 +41,7 @@ HouseBidderRecord bid(std::int32_t id, double price) { return HouseBidderRecord(
 
 }  // namespace
 
-TEST_CASE("House tracks its market records and orders by id", "[housing]") {
+TEST_CASE("House tracks its market records and orders by id", "[phase3][housing]") {
     House a(1, 7);
     House b(2, 3);
     CHECK(a.getQuality() == 7);
@@ -66,7 +66,7 @@ TEST_CASE("House tracks its market records and orders by id", "[housing]") {
     CHECK(byId.begin()->first == &a);
 }
 
-TEST_CASE("PaymentAgreement counts down its payments", "[housing]") {
+TEST_CASE("PaymentAgreement counts down its payments", "[phase3][housing]") {
     PaymentAgreement rent;
     rent.monthlyPayment = 800.0;
     rent.nPayments = 2;
@@ -82,7 +82,7 @@ TEST_CASE("PaymentAgreement counts down its payments", "[housing]") {
     CHECK(tenancy.landlord == nullptr);
 }
 
-TEST_CASE("a repayment mortgage amortises to zero and ends with the lender", "[housing]") {
+TEST_CASE("a repayment mortgage amortises to zero and ends with the lender", "[phase3][housing]") {
     CountingLender bank;
     MortgageAgreement mortgage(bank, false, true);
     CHECK(mortgage.isFirstTimeBuyer);
@@ -120,7 +120,7 @@ TEST_CASE("a repayment mortgage amortises to zero and ends with the lender", "[h
     CHECK(bank.ended.size() == 1);
 }
 
-TEST_CASE("an interest-only mortgage repays the principal with the last payment", "[housing]") {
+TEST_CASE("an interest-only mortgage repays the principal with the last payment", "[phase3][housing]") {
     CountingLender bank;
     MortgageAgreement btl(bank, true, true);
     CHECK(btl.isBuyToLet);
@@ -137,7 +137,7 @@ TEST_CASE("an interest-only mortgage repays the principal with the last payment"
     CHECK(bank.ended.size() == 1);
 }
 
-TEST_CASE("paying off part of a mortgage scales the payment down", "[housing]") {
+TEST_CASE("paying off part of a mortgage scales the payment down", "[phase3][housing]") {
     CountingLender bank;
     MortgageAgreement mortgage(bank, false, false);
     mortgage.principal = 1000.0;
@@ -154,7 +154,7 @@ TEST_CASE("paying off part of a mortgage scales the payment down", "[housing]") 
     CHECK(bank.ended.size() == 1);
 }
 
-TEST_CASE("market record comparators order by price, then quality or yield, then id", "[housing]") {
+TEST_CASE("market record comparators order by price, then quality or yield, then id", "[phase3][housing]") {
     const FixedYields stats;
     House q1(1, 1);
     House q5(2, 5);
@@ -200,7 +200,7 @@ TEST_CASE("market record comparators order by price, then quality or yield, then
     CHECK(b1.getQuality() == 0);
 }
 
-TEST_CASE("an offer's price change updates its yield but not its initial price", "[housing]") {
+TEST_CASE("an offer's price change updates its yield but not its initial price", "[phase3][housing]") {
     const FixedYields stats;
     House house(1, 3);
     HouseOfferRecord offer(7, house, 400000.0, true, 12, stats);
@@ -226,7 +226,7 @@ TEST_CASE("an offer's price change updates its yield but not its initial price",
     CHECK(offer.getMatchedBids() == std::vector<HouseBidderRecord*>{&b});
 }
 
-TEST_CASE("offers in a price-quality queue: the best house a bid can afford", "[housing]") {
+TEST_CASE("offers in a price-quality queue: the best house a bid can afford", "[phase3][housing]") {
     // The sale market's use of PriorityQueue2D with these records (phase 5 builds on this)
     const FixedYields stats;
     House h1(1, 2);
