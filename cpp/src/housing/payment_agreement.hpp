@@ -69,10 +69,13 @@ private:
     MortgageLender* lender_;
 };
 
-/// A tenancy. Java's invalidateLandlordRentalIncome() needs Household, so it arrives with the
-/// agents in phase 4.
+/// A tenancy, shared by the tenant (in its house payments) and the landlord (in its rental
+/// contracts).
 class RentalAgreement : public PaymentAgreement {
 public:
+    /// Tell the landlord, if any, to recompute its rental income (after the final payment).
+    void invalidateLandlordRentalIncome() const;
+
     Household* landlord = nullptr;
 };
 

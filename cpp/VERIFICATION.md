@@ -42,9 +42,9 @@ noise, so those parts are compared with Java value by value.
 
 | Standard | Applies to | Verified by | Phases | Status |
 |---|---|---|---|---|
-| **Numerical identity**, C++ against Java | deterministic parts: command line, config, data loading, utilities, and later decisions given their random draws, mortgage maths, taxes, market clearing on fixed bids, output format | **Level 1**: Java reference dumps, exact (values read from files) or within 1e-13 relative (computed values) | 1, 2, 3, 4, 5, 6 | done for phases 1–3 |
+| **Numerical identity**, C++ against Java | deterministic parts: command line, config, data loading, utilities, and later decisions given their random draws, mortgage maths, taxes, market clearing on fixed bids, output format | **Level 1**: Java reference dumps, exact (values read from files) or within 1e-13 relative (computed values) | 1, 2, 3, 4, 5, 6 | done for phases 1–4 |
 | **Numerical identity**, C++ against itself | whole runs on one platform | **Level 4**: repeatability, run isolation, thread-count invariance | 7, 9 | from phase 7 |
-| **Distributional equivalence**, components | each random draw: which distribution and parameters | **Level 2**: KS and chi-square tests at fixed seeds | 2, 4 | done for phase 2 |
+| **Distributional equivalence**, components | each random draw: which distribution and parameters | **Level 2**: KS and chi-square tests at fixed seeds | 2, 4 | done for phases 2 and 4 |
 | **Distributional equivalence**, whole model | every output metric | **Level 3**: TOST equivalence test, 200 Java runs against 200 C++ runs | 7, 8, 10 | method ready and self-checked; runs from phase 7 |
 | **Relational alignment** | responses to policy and parameter changes | **Level 5**: the same experiment in both models gives effects of the same sign and size | 7, 10 | planned (no tooling yet) |
 
@@ -81,8 +81,9 @@ cmake --preset ubsan && cmake --build --preset ubsan && ctest --preset ubsan
 
 ### Level 1: deterministic parts against Java (numerical identity)
 
-Programs in `src/test/java/reference/` run the Java code and write its results to CSV dumps,
-packed into `cpp/tests/fixtures/java-reference.tar.xz` (committed, about 0.5 MB, extracted by
+Programs in `src/test/java/reference/` (and `src/test/java/housing/AgentReferenceDump.java`, which
+needs the agents' package-private methods) run the Java code and write its results to CSV dumps,
+packed into `cpp/tests/fixtures/java-reference.tar.xz` (committed, about 1 MB, extracted by
 CMake). The C++ tests replay the same inputs and compare.
 
 ```bash
@@ -96,6 +97,7 @@ python3 -m scripts.python.cpp_port.java_reference_fixture --check   # fails if t
 | `utilities/binned_data.csv` | `BinnedDataDouble` edges and lookups, `Pdf` density and inverse CDF, for the binned input files of v0, v4.0 and v4.26 | 35,904 | `tests/utilities/utilities_test.cpp` |
 | `utilities/priority_queue_2d.csv` | `PriorityQueue2D` operations with their inputs and Java's results, replayed by C++ | 47,761 | `tests/utilities/utilities_test.cpp` |
 | `data/<version>.csv` (v0, v4.0, v4.26) | `data.Demographics` monthly age distribution and expected households per band; `EmploymentIncome` on 401 ages × 20 percentiles; `Wealth` on 801 incomes × 20 propensities; `Government` tax and national insurance bands and rates; `HouseSaleMarket` reference sale and rental prices | about 26,000 per version | `tests/data/data_test.cpp` |
+| `agents/<version>.csv` (v0, v4.0, v4.26) | `Government` income tax and national insurance; `Bank` maximum price and every field of `requestApproval` for 252 borrowers × home/buy-to-let × 3 prices × 3 down payments, and a 7-month scenario of LTI limits, loans and interest rates; `HouseholdBehaviour`: the constructor, consumption, desired purchase price and rent, initial sale and rent prices, down payments, and the probabilities to buy rather than rent, to sell or buy an investment property, and price cuts, all given their random draws | about 32,000 per version | `tests/housing/agents_reference_test.cpp` |
 | `tests/fixtures/java_help.txt` | output of `housing.Model -help` | 1 file | `tests/cli/command_line_test.cpp` (byte for byte) |
 
 Every test also asserts how many rows it compared, so a test that silently compares nothing
@@ -111,22 +113,44 @@ the maths libraries differ. Each tolerance is set from the largest difference ac
 | `Pdf` inverse CDF on raw input files (262,144-step integration) | 1e-9 relative | not recorded |
 | incomes and wealth (`Pdf` inverse CDF, then `exp`) | 1e-11 relative | 3.8e-13 |
 | reference prices (Java: commons-math's solver, which stops at 1e-9 absolute; C++: Boost.Math) | 1e-8 absolute | 1.3e-9 |
+| taxes, bank calculations, purchase and rent prices, investment sale probability | 1e-12 relative (1e-9 absolute near 0) | 5.0e-13 (sale probability 0.0011, where 1 - sigma^(1/12) cancels) |
+| consumption, mark-up prices, down payments, rent-or-buy and investment probabilities (they go through a `Pdf` or log-normal inverse CDF) | 1e-11 relative (1e-9 absolute near 0) | 7.0e-12 (rent-or-buy probability 3e-14, an absolute difference of 2e-25) |
 
-The `data` dumps are made once per version: Java's data classes load `Model.config` in static
-initialisers, so each JVM can hold only one config. The C++ classes take a `Config` instead.
+The `data` and `agents` dumps are made once per version: Java's data classes load `Model.config`
+in static initialisers, and `HouseholdBehaviour` copies `Model`'s objects into static fields, so
+each JVM can hold only one config. The C++ classes take a `Config` (and an `Environment`) instead.
+
+**How the agent dump makes decisions deterministic.** `AgentReferenceDump` sets up a minimal
+`Model`: the config, a central bank, a fresh bank, and stubs for the market statistics with fixed
+values that the C++ test repeats (`tests/support/agent_world.hpp`). `Model.prng` is a scripted
+generator that returns the numbers the dump gives it, so every decision is a function of its
+inputs and draws. A yes/no decision is "u < p" for one uniform draw u; the dump records p itself,
+found by bisecting on u (the smallest u that answers no, which is p exactly). The C++ decisions
+have a pure form that takes the draws (and returns p for yes/no decisions), which the test calls
+with the same values. `Bank.requestApproval` stops the JVM when a down payment is unaffordable,
+so the dump asks only for prices up to the bank's own maximum.
 
 The data tests were checked by deliberately breaking the code: dropping the clamp of negative
 age densities, dropping the income floor, moving the wealth clamp or the reference-price quantiles
 are each detected.
 
+The agent tests were checked the same way, with 16 deliberate bugs. 14 are detected, among them:
+the central bank's LTV limit ignored, the ICR rule or the base-rate floor dropped, the rolling LTI
+window losing a month, the personal allowance taper changed, the HPA expectation constant dropped,
+the top-quality price cap or a property investor's sale rules changed, the price-cut floor moved,
+a strategy's coefficient swapped, an heir not receiving the balance, construction aiming at the
+wrong stock, and half the deaths. (The first runs missed four; the dump's inputs were widened until
+only equivalent bugs remained.) The two undetected change nothing the model can see: `<` for `<=`
+at the exact age where both give the same mortgage term, and not telling a landlord after the
+final rent payment (the tenancy ends in the same month, which tells the landlord anyway).
+
 **For later phases: separate the randomness from the logic.** Most model code is "draw a random
 number, then decide". Write the C++ (and the Java dump) so that the decision takes the draw as an
 argument. The decision is then deterministic and is checked here, exactly, while only the drawing
-is left to Level 2. Candidates:
+is left to Level 2. Phase 4 did this for the agents (above). Candidates for later phases:
 
 | Phase | Deterministic part to dump from Java |
 |---|---|
-| 4 | income tax and national insurance; household decisions (buy, sell, rent, price) given their draws; bank: LTV, LTI, affordability and ICR caps, maximum price, mortgage principal and payment |
 | 5 | market clearing on a recorded set of bids and offers, given the bid-up draws |
 | 6 | output file names, headers and number formatting |
 
@@ -150,6 +174,8 @@ are called with the same meaning as the Java classes, which is where a port can 
 | log-normal quantile | Boost.Math `lognormal(scale, shape)` = commons-math `LogNormalDistribution(scale, shape)` | formula and round trip, to 1e-13 |
 | log-normal draws | `std::lognormal_distribution(scale, shape)` samples that same distribution | KS, 200,000 draws |
 | geometric draws | `std::geometric_distribution(p)` counts failures before the first success, like commons-math | chi-square, 200,000 draws |
+| uniform on [0, 1) (`utilities::uniform01`, for every agent's uniform draw) | uniform, and never 1.0 | KS, 200,000 draws |
+| tenancy lengths (`tests/housing/agents_test.cpp`) | uniform over [TENANCY_LENGTH_MIN, TENANCY_LENGTH_MAX], both ends included, like Java's `MIN + nextInt(MAX - MIN + 1)` | chi-square, 100,000 draws |
 
 The tests use fixed seeds, so they never fail at random.
 
@@ -158,7 +184,8 @@ Differences from Java to handle when porting:
 - `std::geometric_distribution` needs 0 < p < 1, but Java's market clearing uses p = 1 whenever
   an offer has fewer than 100 bids. The draw is then always 0: handle p = 1 before sampling.
 - `std::uniform_real_distribution(0, 1)` can return exactly 1.0 on some standard libraries (LWG
-  issue 2524). Redraw where [0, 1) matters (`Pdf::nextDouble` does).
+  issue 2524). Redraw where [0, 1) matters: `utilities::uniform01` does, and every agent and
+  `Pdf::nextDouble` use it.
 - `boost::math::quantile` throws `std::overflow_error` for p = 1, where commons-math returns
   +infinity. The model never asks for p = 1, so a throw there is a real bug.
 
@@ -250,7 +277,7 @@ A phase is done when every check in its row passes.
 | 1 Skeleton | Level 0; `-help` output byte-identical to Java; CLI errors match commons-cli | numerical identity (CLI) |
 | 2 RNG, distributions, utilities, Config | Level 0; Level 1 for Config (all 54 versions), BinnedData, Pdf, PriorityQueue2D; Level 2 for the std and Boost.Math distributions | numerical identity (deterministic parts); distributional equivalence (components) |
 | 3 Data and simple objects | Level 1 for data loaders (demographics, income, wealth, tax bands, reference prices) for v0, v4.0, v4.26; unit tests of House, the payment agreements and the market records and their orderings | numerical identity |
-| 4 Agents | Level 1 for taxes, bank calculations and household decisions given their draws; Level 2 for any new sampler | numerical identity; distributional equivalence (components) |
+| 4 Agents | Level 1 for taxes, bank calculations and household decisions given their draws (v0, v4.0, v4.26); Level 2 for the new samplers; unit tests of what happens between agents (buying, letting, selling, inheriting, construction, demographics) | numerical identity; distributional equivalence (components) |
 | 5 Markets | Level 1 for clearing and queue order on recorded bids and offers | numerical identity |
 | 6 Collectors and output | output files and headers identical in format to Java's | numerical identity (format) |
 | 7 Main loop | **Level 3 against Java, 200 runs per side, every metric EQUIVALENT**; Level 4 repeatability and run isolation; Level 5 | distributional equivalence (whole model); numerical identity within C++; relational alignment |
@@ -258,7 +285,7 @@ A phase is done when every check in its row passes.
 | 9 Parallel seeds | Level 4 thread-count invariance; TSan clean | numerical identity within C++ |
 | 10 Optimisation | Level 3 and Level 5 again; the calibration's validation loss within its seed-to-seed noise | distributional equivalence; relational alignment |
 
-Current status: phases 1, 2 and 3 pass their gates.
+Current status: phases 1, 2, 3 and 4 pass their gates.
 
 ---
 

@@ -16,30 +16,30 @@ import java.util.Locale;
  * or throws, bits is the exact result (hex two's complement for integers, raw IEEE 754 bits for
  * doubles) and value is Java's toString of the result, for people reading the file.
  *************************************************************************************************/
-final class ReferenceCsv implements AutoCloseable {
+public final class ReferenceCsv implements AutoCloseable {
 
     static final String HEADER = "case,index,type,bits,value";
 
     private final BufferedWriter writer;
 
-    ReferenceCsv(Path file) throws IOException {
+    public ReferenceCsv(Path file) throws IOException {
         writer = Files.newBufferedWriter(file, StandardCharsets.UTF_8);
         writer.write(HEADER + "\n");
     }
 
-    static String bitsHex(double d) {
+    public static String bitsHex(double d) {
         return String.format(Locale.ROOT, "%016x", Double.doubleToRawLongBits(d));
     }
 
-    void writeDouble(String c, int i, double v) throws IOException {
+    public void writeDouble(String c, int i, double v) throws IOException {
         writer.write(c + "," + i + ",double," + bitsHex(v) + "," + v + "\n");
     }
 
-    void writeInt(String c, int i, int v) throws IOException {
+    public void writeInt(String c, int i, int v) throws IOException {
         writer.write(c + "," + i + ",int," + String.format(Locale.ROOT, "%08x", v) + "," + v + "\n");
     }
 
-    void writeRaw(String c, int i, String type, String bits, String value) throws IOException {
+    public void writeRaw(String c, int i, String type, String bits, String value) throws IOException {
         writer.write(c + "," + i + "," + type + "," + bits + "," + value + "\n");
     }
 

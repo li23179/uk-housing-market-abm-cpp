@@ -9,10 +9,12 @@ What the Java model takes in, does and writes out, and how the port is validated
 statistically, are summarised under [The Java model](#the-java-model) and
 [Validating the port](#validating-the-port) below.
 
-**Status: Phase 3 (data loaders and simple objects).** Done so far: command line, Config,
-utilities, random numbers and distributions, the input data loaders, and the house, payment
-agreement and market record objects. The executable accepts the same command-line options as the
-Java model, but does not run the simulation yet.
+**Status: Phase 4 (agents).** Done so far: command line, Config, utilities, random numbers and
+distributions, the input data loaders, the house, payment agreement and market record objects,
+and the agents: households and their behaviour, the bank, the central bank, the government, the
+construction sector and demographics. The markets (phase 5) and statistics collectors (phase 6)
+are reached through the interfaces in `src/housing/market_interfaces.hpp`. The executable accepts
+the same command-line options as the Java model, but does not run the simulation yet.
 
 ## Requirements
 
@@ -57,8 +59,12 @@ the [C++ CI workflow](../.github/workflows/cpp-ci.yml).
 - **CDFs and inverse CDFs come from Boost.Math** (`boost::math::quantile`, `boost::math::cdf`),
   not hand-written code.
 - **One generator per simulation run**, never shared between threads.
-- **No global state**: what Java keeps in static fields (`Model.config`, the data tables, the
-  house and record id counters) is an object or an argument here, owned by a run.
+- **Random decisions take their draws as arguments** in a pure form (`HouseholdBehaviour`'s
+  methods with `u`/`z` parameters, yes/no decisions as a probability), with a convenience form
+  that draws from the run's generator. The pure form is what the Java comparison checks.
+- **No global state**: what Java keeps in static fields (`Model.config`, `Model.bank`, the market
+  statistics, the data tables, the house, household and record id counters) is an object owned
+  by a run, which hands its agents an `Environment` of references to it.
 - **Never use `-ffast-math`**: it breaks the NaN and infinity handling the model relies on.
 - **Config files are read strictly**: a bad, missing or unknown parameter stops loading with a
   message listing every problem, where Java prints a warning and runs on with a default.
@@ -74,18 +80,23 @@ cpp/
     cli/               command-line parsing
     config/            Config (all model parameters) and the .properties reader
     data/              input data: demographics, income, wealth, tax bands, reference prices
-    housing/           model objects: House, payment agreements, market records
+    housing/           model objects (House, payment agreements, market records) and agents
+                       (Household, HouseholdBehaviour, Bank, CentralBank, Government,
+                       Construction, Demographics); environment.hpp holds what a run shares
+                       with its agents; market_interfaces.hpp what they need from the
+                       markets and collectors
     utilities/         BinnedData, Pdf, PriorityQueue2D, CSV and number parsing
   tests/
     cli/ config/ data/ housing/ utilities/   tests, mirroring src/
     random/            how the std and Boost.Math distributions are called
-    support/           reading the Java reference dumps; goodness-of-fit statistics
+    support/           reading the Java reference dumps; goodness-of-fit statistics; a test
+                       environment for the agents (fake markets, fixed market statistics)
     fixtures/java-reference.tar.xz   Java reference dumps (deterministic parts only)
     fixtures/java_help.txt           `housing.Model -help` output captured from Java
 ```
 
-Later phases add the agents and markets to `src/housing` and the statistics to `src/collectors`,
-mirroring the Java packages.
+Later phases add the markets to `src/housing` and the statistics to `src/collectors`, mirroring
+the Java packages.
 
 ## The Java model
 

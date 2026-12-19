@@ -98,6 +98,14 @@ add_library(housing_core
     src/data/house_sale_market.cpp
     src/housing/payment_agreement.cpp
     src/housing/housing_market_record.cpp
+    src/housing/government.cpp
+    src/housing/central_bank.cpp
+    src/housing/bank.cpp
+    src/housing/environment.cpp
+    src/housing/household_behaviour.cpp
+    src/housing/household.cpp
+    src/housing/construction.cpp
+    src/housing/demographics.cpp
 )
 target_include_directories(housing_core PUBLIC src)
 target_link_libraries(housing_core PUBLIC housing_options housing_boost_math)

@@ -20,6 +20,7 @@
 #include "data/government.hpp"
 #include "data/house_sale_market.hpp"
 #include "data/wealth.hpp"
+#include "support/agent_world.hpp"
 #include "support/reference_data.hpp"
 #include "utilities/csv.hpp"
 
@@ -28,41 +29,6 @@ using namespace housing::data;
 using namespace housing::test;
 
 namespace {
-
-/// The config of an input-data version with its "src/main/resources/..." paths pointed at the
-/// version's own folder, as DataReferenceDump and run-java.sh do.
-Config versionConfig(const std::string& version) {
-    const std::filesystem::path dir = repoRoot() / "input-data-versions" / version;
-    std::string text = housing::utilities::readTextFile(dir / "config.properties", "config");
-    const std::string from = "\"src/main/resources/";
-    const std::string to = "\"" + dir.generic_string() + "/";
-    for (std::size_t pos = text.find(from); pos != std::string::npos; pos = text.find(from, pos + to.size())) {
-        text.replace(pos, from.size(), to);
-    }
-    return Config::parse(text, version);
-}
-
-/// Largest relative difference seen per function, reported with the test so the tolerances can
-/// be judged against what is actually observed.
-class Differences {
-public:
-    void add(const std::string& fn, double expected, double actual) {
-        if (expected == actual) return;
-        const double d = std::fabs(expected - actual) / std::fabs(expected);
-        double& worst = worst_[fn];
-        worst = std::max(worst, d);
-    }
-    [[nodiscard]] std::string summary() const {
-        std::ostringstream text;
-        text << "largest relative differences from Java:";
-        if (worst_.empty()) text << " none (all identical)";
-        for (const auto& [fn, d] : worst_) text << " " << fn << "=" << d;
-        return text.str();
-    }
-
-private:
-    std::map<std::string, double> worst_;
-};
 
 /// Tolerances. Values read from files must be identical.
 ///  * kComputed (relative): densities are a few multiplications and a sum, so only the last bits

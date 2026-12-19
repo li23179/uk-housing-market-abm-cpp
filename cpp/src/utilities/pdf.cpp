@@ -4,6 +4,8 @@
 #include <stdexcept>
 #include <utility>
 
+#include "utilities/uniform.hpp"
+
 namespace housing::utilities {
 namespace {
 
@@ -63,12 +65,7 @@ double Pdf::inverseCumulativeProbability(double p) const {
 }
 
 double Pdf::nextDouble(std::mt19937_64& rand) const {
-    // Some standard libraries can round a draw up to exactly 1.0 (LWG issue 2524), which
-    // inverseCumulativeProbability rejects: redraw.
-    std::uniform_real_distribution<double> uniform(0.0, 1.0);
-    double p = uniform(rand);
-    while (p >= 1.0) p = uniform(rand);
-    return inverseCumulativeProbability(p);
+    return inverseCumulativeProbability(uniform01(rand));
 }
 
 void Pdf::initInverseCDF() {

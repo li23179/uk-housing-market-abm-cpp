@@ -61,7 +61,7 @@ public final class DataReferenceDump {
     }
 
     /** Config with every "src/main/resources/" path pointed at dataDir. */
-    static Config loadConfig(String configFile, String dataDir) throws IllegalAccessException {
+    public static Config loadConfig(String configFile, String dataDir) throws IllegalAccessException {
         Config config = new Config(configFile);
         for (Field field : Config.class.getDeclaredFields()) {
             if (field.getType() != String.class || Modifier.isStatic(field.getModifiers())) continue;
