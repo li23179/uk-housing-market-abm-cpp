@@ -43,7 +43,12 @@ add_executable(housing_tests
 
         # Phase 5: markets                                              [phase5]
         housing/markets_reference_test.cpp
-        housing/markets_test.cpp)
+        housing/markets_test.cpp
+
+        # Phase 6: collectors and output                                [phase6]
+        collectors/collectors_reference_test.cpp
+        collectors/output_format_test.cpp
+        collectors/collectors_test.cpp)
 target_include_directories(housing_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(housing_tests PRIVATE housing_core Catch2::Catch2WithMain)
 get_filename_component(HOUSING_REPO_ROOT ${PROJECT_SOURCE_DIR}/.. ABSOLUTE)
@@ -59,7 +64,7 @@ target_compile_definitions(housing_tests PRIVATE
 # tests by name, so one discovery would number them alphabetically. Instead each phase is
 # discovered on its own, in phase order: CTest then numbers and runs the tests phase by phase
 # (alphabetically within a phase). Add a phase here when its first test is written.
-set(HOUSING_TEST_PHASES 1 2 3 4 5)
+set(HOUSING_TEST_PHASES 1 2 3 4 5 6)
 
 set(housing_discover_args DISCOVERY_MODE PRE_TEST DISCOVERY_TIMEOUT 30 ADD_TAGS_AS_LABELS)
 set(housing_no_phase_spec "")

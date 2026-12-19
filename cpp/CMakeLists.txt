@@ -107,6 +107,14 @@ add_library(housing_core
     src/housing/construction.cpp
     src/housing/demographics.cpp
     src/housing/housing_market.cpp
+    src/collectors/output_format.cpp
+    src/collectors/housing_market_stats.cpp
+    src/collectors/household_stats.cpp
+    src/collectors/credit_supply.cpp
+    src/collectors/core_indicators.cpp
+    src/collectors/transaction_recorder.cpp
+    src/collectors/micro_data_recorder.cpp
+    src/collectors/recorder.cpp
 )
 target_include_directories(housing_core PUBLIC src)
 target_link_libraries(housing_core PUBLIC housing_options housing_boost_math)

@@ -42,7 +42,7 @@ noise, so those parts are compared with Java value by value.
 
 | Standard | Applies to | Verified by | Phases | Status |
 |---|---|---|---|---|
-| **Numerical identity**, C++ against Java | deterministic parts: command line, config, data loading, utilities, and later decisions given their random draws, mortgage maths, taxes, market clearing on fixed bids, output format | **Level 1**: Java reference dumps, exact (values read from files) or within 1e-13 relative (computed values) | 1, 2, 3, 4, 5, 6 | done for phases 1–5 |
+| **Numerical identity**, C++ against Java | deterministic parts: command line, config, data loading, utilities, and later decisions given their random draws, mortgage maths, taxes, market clearing on fixed bids, output format | **Level 1**: Java reference dumps, exact (values read from files) or within 1e-13 relative (computed values) | 1, 2, 3, 4, 5, 6 | done for phases 1–6 |
 | **Numerical identity**, C++ against itself | whole runs on one platform | **Level 4**: repeatability, run isolation, thread-count invariance | 7, 9 | from phase 7 |
 | **Distributional equivalence**, components | each random draw: which distribution and parameters | **Level 2**: KS and chi-square tests at fixed seeds | 2, 4, 5 | done for phases 2, 4 and 5 |
 | **Distributional equivalence**, whole model | every output metric | **Level 3**: TOST equivalence test, 200 Java runs against 200 C++ runs | 7, 8, 10 | method ready and self-checked; runs from phase 7 |
@@ -81,10 +81,10 @@ cmake --preset ubsan && cmake --build --preset ubsan && ctest --preset ubsan
 
 ### Level 1: deterministic parts against Java (numerical identity)
 
-Programs in `src/test/java/reference/` (and `src/test/java/housing/AgentReferenceDump.java`, which
-needs the agents' package-private methods) run the Java code and write its results to CSV dumps,
-packed into `cpp/tests/fixtures/java-reference.tar.xz` (committed, about 1 MB, extracted by
-CMake). The C++ tests replay the same inputs and compare.
+Programs in `src/test/java/reference/` (and in `src/test/java/housing/`, for those that need the
+agents' and markets' package-private methods) run the Java code and write its results to CSV
+dumps, packed into `cpp/tests/fixtures/java-reference.tar.xz` (committed, about 2.5 MB,
+extracted by CMake). The C++ tests replay the same inputs and compare.
 
 ```bash
 python3 -m scripts.python.cpp_port.java_reference_fixture           # rebuild after a Java change
@@ -99,6 +99,8 @@ python3 -m scripts.python.cpp_port.java_reference_fixture --check   # fails if t
 | `data/<version>.csv` (v0, v4.0, v4.26) | `data.Demographics` monthly age distribution and expected households per band; `EmploymentIncome` on 401 ages × 20 percentiles; `Wealth` on 801 incomes × 20 propensities; `Government` tax and national insurance bands and rates; `HouseSaleMarket` reference sale and rental prices | about 26,000 per version | `tests/data/data_test.cpp` |
 | `agents/<version>.csv` (v0, v4.0, v4.26) | `Government` income tax and national insurance; `Bank` maximum price and every field of `requestApproval` for 252 borrowers × home/buy-to-let × 3 prices × 3 down payments, and a 7-month scenario of LTI limits, loans and interest rates; `HouseholdBehaviour`: the constructor, consumption, desired purchase price and rent, initial sale and rent prices, down payments, and the probabilities to buy rather than rent, to sell or buy an investment property, and price cuts, all given their random draws | about 32,000 per version | `tests/housing/agents_reference_test.cpp` |
 | `markets/<version>.csv` (v0, v4.0, v4.26) | the sale and rental markets on 4 scripted scenarios each (ordinary months; few price levels, so ties everywhere; over 100 and over 1,000 bids on one offer; every bid at the list price), 2 or 3 months per scenario: each offer's record id, yield and buy-to-let flag, each bid's id, the number on the market after every price change and withdrawal, and for every clearing the random draws it made, every transaction (offer, winning bid, price, in order), the bid-up counts and both queues left afterwards | about 9,300 per version | `tests/housing/markets_reference_test.cpp` |
+| `collectors/<version>.csv` and `collectors/<version>/` (v0, v4.0, v4.26) | the collectors on a scripted world of 80 households, a bank and both markets, 30 months, 2 runs: every operation (households, houses built, offers, price changes, bids, clearings with their draws and both queues before them), every value the five collectors report each month, and the 31 output files Java's `Recorder`, `TransactionRecorder` and `MicroDataRecorder` wrote | about 38,000 values and 31 files per version | `tests/collectors/collectors_reference_test.cpp` (files byte for byte) |
+| `format/format.csv` | `java.util.Formatter`'s output (`Locale.ROOT`) for `%.2f`, `%.4f`, `%.6f` and `%.4e` on 10,088 numbers: special values, exact half-way decimals, carries to a new digit, and pseudo-random numbers over 20 orders of magnitude | 40,352 | `tests/collectors/output_format_test.cpp` (string for string) |
 | `tests/fixtures/java_help.txt` | output of `housing.Model -help` | 1 file | `tests/cli/command_line_test.cpp` (byte for byte) |
 
 Every test also asserts how many rows it compared, so a test that silently compares nothing
@@ -116,6 +118,8 @@ the maths libraries differ. Each tolerance is set from the largest difference ac
 | reference prices (Java: commons-math's solver, which stops at 1e-9 absolute; C++: Boost.Math) | 1e-8 absolute | 1.3e-9 |
 | taxes, bank calculations, purchase and rent prices, investment sale probability | 1e-12 relative (1e-9 absolute near 0) | 5.0e-13 (sale probability 0.0011, where 1 - sigma^(1/12) cancels) |
 | consumption, mark-up prices, down payments, rent-or-buy and investment probabilities (they go through a `Pdf` or log-normal inverse CDF) | 1e-11 relative (1e-9 absolute near 0) | 7.0e-12 (rent-or-buy probability 3e-14, an absolute difference of 2e-25) |
+| collector statistics (they use the reference prices and rents, so carry their solver error: up to 2e-12 relative on a rent of 600) | 1e-10 relative, or 1e-9 absolute for growth rates, which are differences of HPIs | 4e-12 relative (rental prices); 2e-12 absolute (rental annual HPA) and 2e-10 (rental quarterly growth, in percent) |
+| output files | byte for byte | identical |
 
 The `data` and `agents` dumps are made once per version: Java's data classes load `Model.config`
 in static initialisers, and `HouseholdBehaviour` copies `Model`'s objects into static fields, so
@@ -166,15 +170,53 @@ not offset, single matches not counted, bid-up counts not reset each month, the 
 sorted or left stale by a price change, rental offers keeping a buy-to-let flag, the bid-up
 exponent off by one, and `MONTHS_UNDER_OFFER` ignored.
 
+**How the collector dump makes a world deterministic.** `CollectorReferenceDump` runs the real
+Java collectors on real Java code: households with given profiles (as the agent dump), houses
+built by the construction sector, a real bank lending to the buyers, and the real markets clearing
+bids and completing transactions (moving households, signing mortgages and tenancies). It follows
+`Model.modelStep`'s order for the collectors each month (credit counters, sale statistics before
+and after clearing, the same for rentals, household and credit statistics, the bank's step, the
+month's output), from month 984 so that micro data are sampled (months 996 and 1008), with every
+output switched on. Whatever would be random is scripted and written out: what is built, offered,
+repriced and bid for, at which prices; the draws of every clearing (as the market dump); and the
+rent of a house put on the rental market while a transaction completes (an investor's purchase, or
+a house a tenant left), which the landlord prices at random: the dump withdraws it and offers it
+again at a scripted rent. Tenancy lengths are random too and differ between Java and C++, but no
+collector reads them and none ends within the 30 months. The C++ test is an interpreter of the
+dump's operations, on the same world with the C++ collectors; it compares every reported value,
+both offer queues before each clearing, and the output files, byte for byte.
+
+Scripted prices are multiples of the average prices that are never exactly 1. A price exactly at
+an average is compared with `>=` (bids above the average price, the market's bid against offer),
+and the C++ averages may differ from Java's in the last bits (the reference prices above), which
+made one bid count differently and, in another run, one offer get two bids instead of three.
+
+The number format is Java's, not `std::format`'s (`src/collectors/output_format.hpp`): Java rounds
+the shortest decimal that identifies the double (with at least two digits, as `Double.toString`)
+half up, where `std::format` rounds the exact binary value (`String.format("%.2f", 1.005)` is
+`1.01`, `std::format` gives `1.00`), and Java writes `NaN` and `Infinity`. The formatter takes
+`std::to_chars`'s shortest decimal and rounds it half up; the format dump checks it on 40,352
+conversions.
+
+The collector tests were checked with 20 deliberate bugs, and detect all 20: buy-to-let buyers
+counted without a home, new sellers by the wrong month, the HPI inverted, the HPI record one month
+too long, the HPA's earlier quarter wrong, prices relaxed towards the wrong values, the occupancy
+formula, buy-to-let LTVs over the down payment, credit growth against the wrong month, active
+investors counted from one house, housing wealth ignoring the mortgage, bids strictly above the
+average, Java's integer mean replaced by a real one, the median one place off, an output column
+with three decimals, a trailing line break in the core indicator files, the ICR for the wrong
+loans, a construction-sector seller with a column missing, a line break before the first micro
+data row, and rounding half-way digits down. (The first round missed two: the price relaxation,
+where swapping `decay` and `1 - decay` changes nothing at these configs' decay of 0.5, so a
+different bug was planted; and `>=` against the average price, which the scripted prices avoid,
+so a unit test now covers it.)
+
 **For later phases: separate the randomness from the logic.** Most model code is "draw a random
 number, then decide". Write the C++ (and the Java dump) so that the decision takes the draw as an
 argument. The decision is then deterministic and is checked here, exactly, while only the drawing
-is left to Level 2. Phases 4 and 5 did this for the agents and the markets (above). Candidates
-for later phases:
-
-| Phase | Deterministic part to dump from Java |
-|---|---|
-| 6 | output file names, headers and number formatting |
+is left to Level 2. Phases 4 and 5 did this for the agents and the markets, and phase 6 for a
+scripted world of both (above). From phase 7 the whole model runs, and is compared with Java
+statistically (Level 3).
 
 ### Level 2: random parts, statistically (distributional equivalence, components)
 
@@ -302,13 +344,13 @@ A phase is done when every check in its row passes.
 | 3 Data and simple objects | Level 1 for data loaders (demographics, income, wealth, tax bands, reference prices) for v0, v4.0, v4.26; unit tests of House, the payment agreements and the market records and their orderings | numerical identity |
 | 4 Agents | Level 1 for taxes, bank calculations and household decisions given their draws (v0, v4.0, v4.26); Level 2 for the new samplers; unit tests of what happens between agents (buying, letting, selling, inheriting, construction, demographics) | numerical identity; distributional equivalence (components) |
 | 5 Markets | Level 1 for clearing and queue order on recorded bids and offers | numerical identity |
-| 6 Collectors and output | output files and headers identical in format to Java's | numerical identity (format) |
+| 6 Collectors and output | Level 1 for every collector value and every output file (byte for byte) on a scripted world, for v0, v4.0, v4.26; the number format against `java.util.Formatter` | numerical identity (values and format) |
 | 7 Main loop | **Level 3 against Java, 200 runs per side, every metric EQUIVALENT**; Level 4 repeatability and run isolation; Level 5 | distributional equivalence (whole model); numerical identity within C++; relational alignment |
 | 8 Backend switch | dashboard and scripts work with the C++ backend; their KPIs pass Level 3 | distributional equivalence |
 | 9 Parallel seeds | Level 4 thread-count invariance; TSan clean | numerical identity within C++ |
 | 10 Optimisation | Level 3 and Level 5 again; the calibration's validation loss within its seed-to-seed noise | distributional equivalence; relational alignment |
 
-Current status: phases 1 to 5 pass their gates.
+Current status: phases 1 to 6 pass their gates.
 
 ---
 

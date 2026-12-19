@@ -52,13 +52,15 @@ class ReferenceDumpTest {
     }
 
     /** Runs a dump in its own JVM and returns its lines. */
-    private List<String> runInOwnJvm(String mainClass, Path out) throws Exception {
+    private List<String> runInOwnJvm(String mainClass, Path out, String... extra) throws Exception {
         // HouseholdBehaviour copies Model's objects into static fields when the class is first
         // used, and other tests in this JVM may have used it already: run the dump in its own JVM
         Path java = Paths.get(System.getProperty("java.home"), "bin", "java");
-        Process process = new ProcessBuilder(java.toString(), "-cp", System.getProperty("java.class.path"),
-                mainClass, out.toString(), CONFIG, "input-data-versions/v4.26")
-                .redirectErrorStream(true).start();
+        List<String> command = new java.util.ArrayList<>(List.of(java.toString(), "-cp",
+                System.getProperty("java.class.path"), mainClass, out.toString()));
+        command.addAll(List.of(extra));
+        command.addAll(List.of(CONFIG, "input-data-versions/v4.26"));
+        Process process = new ProcessBuilder(command).redirectErrorStream(true).start();
         String output = new String(process.getInputStream().readAllBytes());
         assertEquals(0, process.waitFor(), output);
         return Files.readAllLines(out);
@@ -88,5 +90,47 @@ class ReferenceDumpTest {
         // Some clearing bid an offer up (a bid-up count above 0 was recorded)
         assertTrue(lines.stream().anyMatch(l -> l.contains(";what=bidups,") && !l.contains(";what=bidups,0,")
                 && !l.endsWith(",0")));
+    }
+
+    @Test
+    void collectorDumpWritesEveryCollectorAndOutputFile() throws Exception {
+        Path folder = tempDir.resolve("collectors-v4.26");
+        List<String> lines = runInOwnJvm("housing.CollectorReferenceDump", tempDir.resolve("collectors-v4.26.csv"),
+                folder.toString());
+        assertEquals(ReferenceCsv.HEADER, lines.get(0));
+        for (String collector : List.of("sale", "rental", "households", "credit", "core")) {
+            assertTrue(lines.stream().anyMatch(l -> l.contains(";op=stats;collector=" + collector + ";")), collector);
+        }
+        // Both runs, with sales, lettings and every kind of new mortgage
+        for (String run : List.of("run=1;", "run=2;")) {
+            assertTrue(lines.stream().anyMatch(l -> l.startsWith(run) && l.contains(";op=finishRun;")), run);
+        }
+        for (String name : List.of("nFTBSales", "nBTLSales", "nNewHMMortgages")) {
+            assertTrue(lines.stream().anyMatch(l -> l.contains(";name=" + name + ",") && !l.endsWith(",0")), name);
+        }
+        // Every output file of both runs, and the core indicators
+        for (String file : List.of("Output-run1.csv", "Output-run2.csv", "QualityBandPrice-run2.csv",
+                "SaleTransactions-run1.csv", "RentalTransactions-run2.csv", "NBidUpFrequency-run1.csv",
+                "HouseholdID-run1.csv", "SavingRate-run2.csv", "coreIndicator-ooLTV.csv",
+                "coreIndicator-interestRateSpread.csv")) {
+            assertTrue(Files.size(folder.resolve(file)) > 0, file);
+        }
+        try (var files = Files.list(folder)) {
+            assertEquals(2 * (2 + 2 + 1 + 11) + 15, files.count());
+        }
+    }
+
+    @Test
+    void formatDumpWritesEveryConversion() throws Exception {
+        Path out = tempDir.resolve("format.csv");
+        FormatReferenceDump.main(new String[]{out.toString()});
+        List<String> lines = Files.readAllLines(out);
+        assertEquals(ReferenceCsv.HEADER, lines.get(0));
+        for (String spec : FormatReferenceDump.SPECS) {
+            assertTrue(lines.stream().filter(l -> l.startsWith("spec=" + spec + ";")).count() > 10000, spec);
+        }
+        // Java's half-up rounding of the shortest decimal (std::format would give 1.00)
+        String x = ReferenceCsv.bitsHex(1.005);
+        assertTrue(lines.contains("spec=%.2f;x=" + x + ",0,string,1.01,1.01"));
     }
 }

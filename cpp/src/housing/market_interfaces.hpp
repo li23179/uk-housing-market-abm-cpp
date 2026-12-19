@@ -2,9 +2,9 @@
 
 /// @file
 /// What the agents need from the markets, and what agents and markets need from the statistics
-/// collectors (phase 6). Java reaches them through static fields of Model (Model.houseSaleMarket,
-/// Model.housingMarketStats, ...); here each run hands its agents and markets references to these
-/// interfaces, and tests hand them fakes.
+/// collectors (implemented in src/collectors). Java reaches them through static fields of Model
+/// (Model.houseSaleMarket, Model.housingMarketStats, ...); here each run hands its agents and
+/// markets references to these interfaces, and tests hand them fakes.
 
 #include <cstdint>
 
