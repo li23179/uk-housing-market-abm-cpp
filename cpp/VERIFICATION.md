@@ -45,7 +45,7 @@ noise, so those parts are compared with Java value by value.
 | **Numerical identity**, C++ against Java | deterministic parts: command line, config, data loading, utilities, and later decisions given their random draws, mortgage maths, taxes, market clearing on fixed bids, output format | **Level 1**: Java reference dumps, exact (values read from files) or within 1e-13 relative (computed values) | 1, 2, 3, 4, 5, 6 | done for phases 1–6 |
 | **Numerical identity**, C++ against itself | whole runs on one platform | **Level 4**: repeatability, run isolation, thread-count invariance | 7, 9 | done for phase 7 (thread counts: phase 9) |
 | **Distributional equivalence**, components | each random draw: which distribution and parameters | **Level 2**: KS and chi-square tests at fixed seeds | 2, 4, 5 | done for phases 2, 4 and 5 |
-| **Distributional equivalence**, whole model | every output metric | **Level 3**: TOST equivalence test, 200 Java runs against 200 C++ runs | 7, 8, 10 | v4.26: 122 of 122 EQUIVALENT (after the desired-balance tolerance, see Level 3) |
+| **Distributional equivalence**, whole model | every output metric | **Level 3**: TOST equivalence test, 200 Java runs against 200 C++ runs | 7, 8, 10 | v4.26, v0 and v4.0: 122 of 122 EQUIVALENT each (after the desired-balance tolerance, see Level 3) |
 | **Relational alignment** | responses to policy and parameter changes | **Level 5**: the same experiment in both models gives effects of the same sign and size | 7, 10 | planned (no tooling yet) |
 
 Level 0 (build hygiene) is not a replication standard. It is a precondition for all of them:
@@ -348,6 +348,17 @@ metrics that failed before:
 This also confirms the diagnosis: with the knife-edge removed, the two models agree on every
 metric.
 
+**v0 and v4.0, 2026-12-20** (with the tolerance; the same seeds and settings, runs in
+`tmp/level3/v0/` and `tmp/level3/v4.0/`):
+
+| Version | Result | Largest difference, in Java SDs (90% CI) |
+|---|---|---|
+| v4.26 | 122 of 122 EQUIVALENT | `Sale AvOfferPrice` mean +0.27 (+0.11, +0.43) |
+| v0 | 122 of 122 EQUIVALENT | `newHMCredit` mean −0.31 (−0.48, −0.14) |
+| v4.0 | 122 of 122 EQUIVALENT | `nBTL` sd +0.24 (+0.06, +0.42) |
+
+Level 3 therefore passes for all three versions.
+
 Run the comparison for every config version the port supports: at least v4.26, plus v0 and v4.0
 to cover older parameterisations. The Java golden master (`golden_master.py`) remains a fixed
 record of Java's output, but its 8 seeds per case are too few for Level 3.
@@ -422,9 +433,9 @@ A phase is done when every check in its row passes.
 | 9 Parallel seeds | Level 4 thread-count invariance; TSan clean | numerical identity within C++ |
 | 10 Optimisation | Level 3 and Level 5 again; the calibration's validation loss within its seed-to-seed noise | distributional equivalence; relational alignment |
 
-Current status: phases 1 to 6 pass their gates. Phase 7 passes Level 4 and Level 3 for v4.26
-(122 of 122 EQUIVALENT, after the desired-balance tolerance was added to both models, see
-Level 3); Level 3 for v0 and v4.0 and Level 5 are not run yet.
+Current status: phases 1 to 6 pass their gates. Phase 7 passes Level 4 and Level 3 for v4.26,
+v0 and v4.0 (122 of 122 EQUIVALENT each, after the desired-balance tolerance was added to both
+models, see Level 3); Level 5 is not built yet.
 
 ---
 
