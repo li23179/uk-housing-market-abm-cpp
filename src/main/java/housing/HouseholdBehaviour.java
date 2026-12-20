@@ -337,6 +337,9 @@ public class HouseholdBehaviour {
         return prng.nextDouble() < (1.0 - pKeep);
     }
 
+    /** Relative tolerance of the investor's desired bank balance check, see decideToBuyInvestmentProperty. */
+    static final double DESIRED_BALANCE_TOLERANCE = 1e-9;
+
     /**
      * Decide whether to buy or not a new investment property. Investor households with no investment properties always
      * attempt to buy one. If the resources available to the household (maximum mortgage) are below the average price
@@ -353,7 +356,11 @@ public class HouseholdBehaviour {
         // Fast decisions...
         // ...do not buy if current bank balance below desired level
         // TODO: Review whether to keep this mechanism as well as its particular position (before or after next rule)
-        if (me.getBankBalance() < data.Wealth.getDesiredBankBalance(me.getAnnualGrossTotalIncome(), propensityToSave)) {
+        // The consumption rule moves the balance halfway to the desired balance every month, so the two end up
+        // equal to within rounding: a balance within a relative DESIRED_BALANCE_TOLERANCE counts as reached, so that
+        // the decision does not depend on the last bits of floating-point arithmetic.
+        if (me.getBankBalance() < data.Wealth.getDesiredBankBalance(me.getAnnualGrossTotalIncome(), propensityToSave)
+                * (1.0 - DESIRED_BALANCE_TOLERANCE)) {
             return false;
         }
         // ...otherwise, always decide to buy if owning no investment property yet (i.e., if owning only one property, a home)

@@ -48,7 +48,10 @@ add_executable(housing_tests
         # Phase 6: collectors and output                                [phase6]
         collectors/collectors_reference_test.cpp
         collectors/output_format_test.cpp
-        collectors/collectors_test.cpp)
+        collectors/collectors_test.cpp
+
+        # Phase 7: main loop                                            [phase7]
+        model/model_test.cpp)
 target_include_directories(housing_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(housing_tests PRIVATE housing_core Catch2::Catch2WithMain)
 get_filename_component(HOUSING_REPO_ROOT ${PROJECT_SOURCE_DIR}/.. ABSOLUTE)
@@ -64,7 +67,7 @@ target_compile_definitions(housing_tests PRIVATE
 # tests by name, so one discovery would number them alphabetically. Instead each phase is
 # discovered on its own, in phase order: CTest then numbers and runs the tests phase by phase
 # (alphabetically within a phase). Add a phase here when its first test is written.
-set(HOUSING_TEST_PHASES 1 2 3 4 5 6)
+set(HOUSING_TEST_PHASES 1 2 3 4 5 6 7)
 
 set(housing_discover_args DISCOVERY_MODE PRE_TEST DISCOVERY_TIMEOUT 30 ADD_TAGS_AS_LABELS)
 set(housing_no_phase_spec "")
@@ -93,6 +96,45 @@ set_tests_properties([=[executable_unknown_option_fails]=] PROPERTIES LABELS pha
                     "include(\"${housing_exe_tests}-${CMAKE_BUILD_TYPE}.cmake\")\n")
         endif()
         set_property(DIRECTORY APPEND PROPERTY TEST_INCLUDE_FILES "${housing_exe_tests}.cmake")
+    elseif(phase EQUAL 7)
+        # Phase 7 runs the executable end to end on v4.26, with its data paths made absolute, a
+        # small population and 24 months, and checks it finishes and writes its main output.
+        file(READ ${HOUSING_REPO_ROOT}/input-data-versions/v4.26/config.properties housing_config)
+        string(REPLACE "\"src/main/resources/" "\"${HOUSING_REPO_ROOT}/input-data-versions/v4.26/"
+                housing_config "${housing_config}")
+        string(REGEX REPLACE "\nN_STEPS *= *[0-9]+" "\nN_STEPS = 24" housing_config "${housing_config}")
+        string(REGEX REPLACE "\nTARGET_POPULATION *= *[0-9]+" "\nTARGET_POPULATION = 1000"
+                housing_config "${housing_config}")
+        set(housing_run_config "${CMAKE_CURRENT_BINARY_DIR}/executable-run/config.properties")
+        file(WRITE "${housing_run_config}" "${housing_config}")
+        # Run isolation: 120 months with every output on (transactions from month 0)
+        string(REGEX REPLACE "\nN_STEPS *= *[0-9]+" "\nN_STEPS = 120" housing_isolation "${housing_config}")
+        string(REGEX REPLACE "\nTIME_TO_START_RECORDING_TRANSACTIONS *= *[0-9]+"
+                "\nTIME_TO_START_RECORDING_TRANSACTIONS = 0" housing_isolation "${housing_isolation}")
+        string(REGEX REPLACE "(\nrecord[A-Za-z]+) *= *false" "\\1 = true" housing_isolation "${housing_isolation}")
+        set(housing_isolation_config "${CMAKE_CURRENT_BINARY_DIR}/executable-run/isolation.properties")
+        file(WRITE "${housing_isolation_config}" "${housing_isolation}")
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+                ${HOUSING_REPO_ROOT}/input-data-versions/v4.26/config.properties)
+        set(housing_run_out "${CMAKE_CURRENT_BINARY_DIR}/executable-run/output")
+        set(housing_run_tests "${CMAKE_CURRENT_BINARY_DIR}/executable_run_tests")
+        file(GENERATE OUTPUT "${housing_run_tests}-$<CONFIG>.cmake" CONTENT "
+add_test([=[executable_runs_a_simulation]=] \"$<TARGET_FILE:housing-model>\" -configFile \"${housing_run_config}\" -outputFolder \"${housing_run_out}\" -dev)
+set_tests_properties([=[executable_runs_a_simulation]=] PROPERTIES
+        LABELS phase7 PASS_REGULAR_EXPRESSION \"Simulation: 1, time: 0.*Computing time\")
+add_test([=[executable_wrote_its_output]=] \"${CMAKE_COMMAND}\" -DFOLDER=${housing_run_out} -DSTEPS=24 -P \"${CMAKE_CURRENT_SOURCE_DIR}/check_run_output.cmake\")
+set_tests_properties([=[executable_wrote_its_output]=] PROPERTIES LABELS phase7 DEPENDS executable_runs_a_simulation)
+add_test([=[executable_runs_are_isolated]=] \"${CMAKE_COMMAND}\" -DMODEL=$<TARGET_FILE:housing-model> -DCONFIG=${housing_isolation_config} -DWORK=${CMAKE_CURRENT_BINARY_DIR}/executable-isolation -P \"${CMAKE_CURRENT_SOURCE_DIR}/check_run_isolation.cmake\")
+set_tests_properties([=[executable_runs_are_isolated]=] PROPERTIES LABELS phase7)
+")
+        if(housing_multi_config)
+            file(WRITE "${housing_run_tests}.cmake"
+                    "include(\"${housing_run_tests}-\${CTEST_CONFIGURATION_TYPE}.cmake\")\n")
+        else()
+            file(WRITE "${housing_run_tests}.cmake"
+                    "include(\"${housing_run_tests}-${CMAKE_BUILD_TYPE}.cmake\")\n")
+        endif()
+        set_property(DIRECTORY APPEND PROPERTY TEST_INCLUDE_FILES "${housing_run_tests}.cmake")
     endif()
 endforeach()
 # Any test without a phase tag comes last, so a missing tag never drops a test from the run.

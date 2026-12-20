@@ -43,9 +43,9 @@ noise, so those parts are compared with Java value by value.
 | Standard | Applies to | Verified by | Phases | Status |
 |---|---|---|---|---|
 | **Numerical identity**, C++ against Java | deterministic parts: command line, config, data loading, utilities, and later decisions given their random draws, mortgage maths, taxes, market clearing on fixed bids, output format | **Level 1**: Java reference dumps, exact (values read from files) or within 1e-13 relative (computed values) | 1, 2, 3, 4, 5, 6 | done for phases 1–6 |
-| **Numerical identity**, C++ against itself | whole runs on one platform | **Level 4**: repeatability, run isolation, thread-count invariance | 7, 9 | from phase 7 |
+| **Numerical identity**, C++ against itself | whole runs on one platform | **Level 4**: repeatability, run isolation, thread-count invariance | 7, 9 | done for phase 7 (thread counts: phase 9) |
 | **Distributional equivalence**, components | each random draw: which distribution and parameters | **Level 2**: KS and chi-square tests at fixed seeds | 2, 4, 5 | done for phases 2, 4 and 5 |
-| **Distributional equivalence**, whole model | every output metric | **Level 3**: TOST equivalence test, 200 Java runs against 200 C++ runs | 7, 8, 10 | method ready and self-checked; runs from phase 7 |
+| **Distributional equivalence**, whole model | every output metric | **Level 3**: TOST equivalence test, 200 Java runs against 200 C++ runs | 7, 8, 10 | v4.26: 122 of 122 EQUIVALENT (after the desired-balance tolerance, see Level 3) |
 | **Relational alignment** | responses to policy and parameter changes | **Level 5**: the same experiment in both models gives effects of the same sign and size | 7, 10 | planned (no tooling yet) |
 
 Level 0 (build hygiene) is not a replication standard. It is a precondition for all of them:
@@ -295,13 +295,67 @@ minutes on 9 cores): 122 metrics, **119 EQUIVALENT, 3 INCONCLUSIVE, 0 DIFFERENT*
 `Sale nNewSellers` (mean and SD) and `mortgagePrincipalPayment` (mean), whose 90% intervals reach
 just past ±0.5 SD: the metrics to watch, and the reason for 200 runs per side.
 
+**First C++ comparison, 2026-12-20** (v4.26, 2000 months; Java seeds 1–200 against C++ seeds
+1001–1200, made with `run_seeds.py`): 122 metrics, **119 EQUIVALENT, 1 INCONCLUSIVE, 2 DIFFERENT**,
+so the phase 7 gate is **not met**:
+
+| Metric | C++ − Java, in Java SDs (90% CI) | Relative to the mean |
+|---|---|---|
+| `nBTLOwnerOccupier` (investors owning only their home) | +0.57 (+0.41, +0.73), DIFFERENT | +1.2% |
+| `Rental AvBidPrice` | −0.36 (−0.52, −0.20), DIFFERENT | −0.1% |
+| `nNewBTLMortgages` | −0.35 (−0.52, −0.19), INCONCLUSIVE | −1% |
+
+Investigation. Every step on an investor's path was compared with Java line by line (the monthly
+step, the rent-or-buy and investment decisions, the bank's maximum price, purchase and sale
+completion, inheritance, births and deaths, construction, offer yields, the desired bank
+balance); no difference was found. The cause is a knife-edge in the model itself:
+
+- The consumption rule moves a household's bank balance B halfway to its desired balance D every
+  month (B' = (B + D) / 2), so balances converge onto D to the last bits.
+- An investor owning only its home buys an investment property whenever `B < D` is false. That
+  comparison is therefore often decided by rounding: in three runs of 600 months, about a third
+  of the ~900,000 evaluations were within 1e-9 relative of a tie, in both Java and C++ (7.8% and
+  8.1% exactly equal, which passes).
+- Moving the comparison by 1e-12 relative in the C++ (`B < D (1 ∓ 1e-12)`, 200 seeds each) moves
+  `nBTLOwnerOccupier` by −10 or +22 Java SDs and makes 105 to 108 of the 122 metrics DIFFERENT.
+  The Java–C++ gap of 0.57 SD is a few percent of that: the size expected from Java and C++
+  rounding the same arithmetic differently (maths library, operation order).
+- Compiling without floating-point contraction (`-ffp-contract=off`, seeds 2001–2200) gives
+  121 EQUIVALENT and `nBTLOwnerOccupier` still DIFFERENT (+0.59), so it is not only fused
+  multiply-adds.
+
+This is a property of the Java model, not a porting bug: its buy-to-let results depend on
+last-bit rounding at this comparison, and a port without bit-identical arithmetic cannot be
+expected to reproduce them.
+
+**Model change, 2026-12-20** (decided by the model's owner): the gate now treats a balance within
+a relative 1e-9 of the desired balance as reached, `B < D (1 − 1e-9)`, in both models (Java
+`HouseholdBehaviour.DESIRED_BALANCE_TOLERANCE`, C++ `kDesiredBalanceTolerance`). This changes the
+Java model's own results: the new Java runs against the old ones give 107 of 122 metrics
+DIFFERENT, so results from before this change are not comparable with those after it. The Java
+reference fixture was regenerated.
+
+**Comparison after the change, 2026-12-20** (the same seeds, Java 1–200 against C++ 1001–1200,
+runs in `tmp/level3/v4.26-tol/`): **122 of 122 EQUIVALENT**, so Level 3 passes for v4.26. The
+metrics that failed before:
+
+| Metric | C++ − Java, in Java SDs (90% CI) |
+|---|---|
+| `nBTLOwnerOccupier` | −0.02 (−0.18, +0.15) |
+| `Rental AvBidPrice` | +0.07 (−0.10, +0.25) |
+| `nNewBTLMortgages` | −0.16 (−0.33, +0.01) |
+
+This also confirms the diagnosis: with the knife-edge removed, the two models agree on every
+metric.
+
 Run the comparison for every config version the port supports: at least v4.26, plus v0 and v4.0
 to cover older parameterisations. The Java golden master (`golden_master.py`) remains a fixed
 record of Java's output, but its 8 seeds per case are too few for Level 3.
 
 ### Level 4: C++ against itself (numerical identity within the port)
 
-Exact comparison, C++ against C++, with `compare_outputs.py --rtol 0 --atol 0`:
+Exact comparison, C++ against C++, byte for byte (`compare_outputs.py --rtol 0 --atol 0` does
+the same for folders of runs):
 
 - **Repeatability**: the same config and seed twice gives identical output.
 - **Run isolation**: `N_SIMS = 3` in one process equals three separate processes with the per-run
@@ -312,6 +366,24 @@ Exact comparison, C++ against C++, with `compare_outputs.py --rtol 0 --atol 0`:
 - **Not across platforms**: the same seed on macOS and Linux gives different output, by design,
   because the `<random>` distributions differ between standard libraries. Results from different
   platforms are compared statistically (Level 3), never by seed.
+
+Phase 7 checks (label `phase7`):
+
+| Check | How | Test |
+|---|---|---|
+| Repeatability | v4.26, 2,000 households, 1,010 months with every output on (so micro data are written), run twice: all 31 files identical, with a row per month and two bid-up rows per month | `tests/model/model_test.cpp` |
+| Run isolation, in one process | `N_SIMS = 3` from seed 7 against single runs with seeds 7, 8 and 9: every file identical (each core indicator file line by line) | `tests/model/model_test.cpp` |
+| Run isolation, in separate processes | the executable with `N_SIMS = 3` against three separate processes, 120 months, every output on | `executable_runs_are_isolated` (`tests/check_run_isolation.cmake`) |
+| A consistent world | 400 months, checked after every month: every house has an owner and is among its owner's houses, residents live in the house, no household pays for a house it neither owns nor rents, houses on the markets match the markets' offers, the housing stock matches the houses built; the population ends within 5% of its target | `tests/model/model_test.cpp` |
+| The executable | runs a 24-month simulation, writes Java's header and one row per month, copies the config | `executable_runs_a_simulation`, `executable_wrote_its_output` |
+
+These were checked with 7 deliberate bugs, and detect all 7: a run's seed ignoring its number,
+a generator shared between runs (each check of isolation on its own), the bid-up counts not
+written, the rental market never cleared, the last month not run, an evicted tenant keeping its
+tenancy, and a house keeping its evicted resident. One planted change was equivalent and is not
+counted: not closing a run's micro data files, which their destructors close. The first round also
+showed that the end-to-end test's regular expression matched without the last month; it was
+replaced by a script that checks every row.
 
 ### Level 5: relational alignment (planned)
 
@@ -350,7 +422,9 @@ A phase is done when every check in its row passes.
 | 9 Parallel seeds | Level 4 thread-count invariance; TSan clean | numerical identity within C++ |
 | 10 Optimisation | Level 3 and Level 5 again; the calibration's validation loss within its seed-to-seed noise | distributional equivalence; relational alignment |
 
-Current status: phases 1 to 6 pass their gates.
+Current status: phases 1 to 6 pass their gates. Phase 7 passes Level 4 and Level 3 for v4.26
+(122 of 122 EQUIVALENT, after the desired-balance tolerance was added to both models, see
+Level 3); Level 3 for v0 and v4.0 and Level 5 are not run yet.
 
 ---
 

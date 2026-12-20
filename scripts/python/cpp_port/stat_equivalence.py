@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""Statistical equivalence of two sets of model runs (Level 4 of cpp/VERIFICATION.md).
+"""Statistical equivalence of two sets of model runs (Level 3 of cpp/VERIFICATION.md).
 
     python3 -m scripts.python.cpp_port.stat_equivalence <reference_dir> <candidate_dir> [options]
 
-Use this only where exact comparison (compare_outputs.py) cannot apply: when the candidate
-deliberately draws different random numbers (another RNG, another seed scheme, parallel
-streams) or changes floating-point rounding (reordered sums, intra-step threads). For a pure
-port, exact comparison is the test; this tool cannot see bugs smaller than run-to-run noise.
+This is how the C++ port is compared with the Java model as a whole: the port draws other random
+numbers than Java (std::mt19937_64 and the <random> distributions), so the same seed gives other
+runs, and only the distribution of results over many seeds can be compared. Make the runs with
+run_seeds.py: e.g. Java seeds 1-200 against C++ seeds 1001-1200, or Java seeds 1-100 against
+Java seeds 101-200 as a self-check of the method. Exact comparison (compare_outputs.py) is for
+C++ against C++ (Level 4).
 
 Each directory is searched recursively for --pattern (default Output-run*.csv); every match is one
-independent run. Use different seeds on the two sides (or different generators) so the runs are
-independent: e.g. Java seeds 1-30 vs C++ seeds 1-30 with a different RNG, or Java seeds 1-30 vs
-Java seeds 31-60 as a self-check.
+independent run. Use different seeds on the two sides so the runs are independent.
 
 Method
 ------

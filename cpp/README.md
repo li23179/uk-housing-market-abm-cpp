@@ -9,12 +9,19 @@ What the Java model takes in, does and writes out, and how the port is validated
 statistically, are summarised under [The Java model](#the-java-model) and
 [Validating the port](#validating-the-port) below.
 
-**Status: Phase 6 (collectors and output).** Done so far: command line, Config, utilities, random
+**Status: Phase 7 (main loop), in progress.** Done so far: command line, Config, utilities, random
 numbers and distributions, the input data loaders, the house, payment agreement and market record
 objects, the agents (households and their behaviour, the bank, the central bank, the government,
-the construction sector and demographics), the sale and rental markets, and the statistics
-collectors and output files (the same files as Java's, byte for byte). The executable accepts the
-same command-line options as the Java model, but does not run the simulation yet (phase 7).
+the construction sector and demographics), the sale and rental markets, the statistics
+collectors and output files (the same files as Java's, byte for byte), and the main loop: the
+executable runs simulations, with the same options and output files as the Java model. Whole-run
+comparison with Java (VERIFICATION.md, Level 3): 122 of 122 metrics equivalent for v4.26; v0 and
+v4.0 to follow.
+
+```bash
+./build/release/housing-model -configFile <config.properties> -outputFolder <folder> -dev
+python3 -m scripts.python.cpp_port.run_seeds --model cpp --seeds 1-20 --out tmp/cpp-runs   # from the repository root
+```
 
 ## Requirements
 
@@ -34,7 +41,7 @@ ctest --preset release            # run the tests
 ./build/release/housing-model -help
 ```
 
-Every test is labelled with the porting phase it belongs to (`phase1` to `phase6`), and with its
+Every test is labelled with the porting phase it belongs to (`phase1` to `phase7`), and with its
 area (`cli`, `config`, `data`, `agents`, `java-reference` and others):
 
 ```bash
@@ -102,9 +109,11 @@ cpp/
                        HouseholdStats, CreditSupply, CoreIndicators) and the output files
                        (Recorder, TransactionRecorder, MicroDataRecorder), with Java's number
                        format (output_format.hpp)
+    model/             the main loop (housing.Model): one run's world (Simulation), its
+                       monthly step, and the runs of a config (runModel)
     utilities/         BinnedData, Pdf, PriorityQueue2D, CSV and number parsing
   tests/
-    cli/ config/ data/ housing/ collectors/ utilities/   tests, mirroring src/
+    cli/ config/ data/ housing/ collectors/ model/ utilities/   tests, mirroring src/
     random/            how the std and Boost.Math distributions are called
     support/           reading the Java reference dumps; goodness-of-fit statistics; a test
                        environment for the agents (recording or real markets, fixed market
@@ -114,7 +123,7 @@ cpp/
     fixtures/java_help.txt           `housing.Model -help` output captured from Java
 ```
 
-Phase 7 adds the main loop (`housing.Model`'s `modelStep`), joining agents, markets and collectors.
+Phase 8 lets the dashboard and the scripts run the C++ model instead of the Java one.
 
 ## The Java model
 
@@ -223,7 +232,7 @@ The question is therefore whether C++ runs and Java runs come from the same dist
    ```bash
    python3 -m scripts.python.cpp_port.stat_equivalence <java_runs_dir> <cpp_runs_dir>
    ```
-5. **Calibrate with a Java-vs-Java self-check.** Java seeds 1–200 against seeds 201–400 gave
+5. **Calibrate with a Java-vs-Java self-check.** Java seeds 1–100 against seeds 101–200 gave
    119 of 122 metrics EQUIVALENT, 3 INCONCLUSIVE and 0 DIFFERENT. So any DIFFERENT for the C++ is
    a real problem, while a few INCONCLUSIVE are expected noise.
 6. **Go beyond means** (planned): compare whole distributions of the per-run values (two-sample

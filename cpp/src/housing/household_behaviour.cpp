@@ -219,10 +219,16 @@ bool HouseholdBehaviour::decideToSellInvestmentProperty(const House& house, cons
     return decideToSellInvestmentProperty(house, me, uniform());
 }
 
+/// Relative tolerance of the investor's desired bank balance check (Java DESIRED_BALANCE_TOLERANCE).
+constexpr double kDesiredBalanceTolerance = 1e-9;
+
 double HouseholdBehaviour::probabilityToBuyInvestmentProperty(const Household& me) const {
     const config::Config& c = env_->config;
-    // Not below the target bank balance
-    if (me.getBankBalance() < env_->data.wealth.getDesiredBankBalance(me.getAnnualGrossTotalIncome(), propensityToSave_)) {
+    // Not below the target bank balance. The consumption rule moves the balance halfway to the target every
+    // month, so the two end up equal to within rounding: a balance within kDesiredBalanceTolerance counts as
+    // reached, so that the decision does not depend on the last bits of floating-point arithmetic.
+    if (me.getBankBalance() < env_->data.wealth.getDesiredBankBalance(me.getAnnualGrossTotalIncome(), propensityToSave_)
+                                  * (1.0 - kDesiredBalanceTolerance)) {
         return 0.0;
     }
     // Always buy a first investment property (when owning only a home)
