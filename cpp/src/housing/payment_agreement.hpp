@@ -39,8 +39,8 @@ class MortgageAgreement : public PaymentAgreement {
 public:
     /// Java: MortgageAgreement(borrower, isBuyToLet), with isFirstTimeBuyer = !isBuyToLet &&
     /// borrower.isFirstTimeBuyer(). The borrower's status is passed in directly.
-    MortgageAgreement(MortgageLender& lender, bool isBuyToLet, bool borrowerIsFirstTimeBuyer) noexcept
-        : isBuyToLet(isBuyToLet), isFirstTimeBuyer(!isBuyToLet && borrowerIsFirstTimeBuyer), lender_(&lender) {}
+    MortgageAgreement(MortgageLender& lender, bool iisBuyToLet, bool borrowerIsFirstTimeBuyer) noexcept
+        : isBuyToLet(iisBuyToLet), isFirstTimeBuyer(!iisBuyToLet && borrowerIsFirstTimeBuyer), lender_(&lender) {}
 
     /// Record one monthly payment: interest is added to the principal and the payment taken off.
     /// The last payment also pays off whatever principal is left (close to zero for a repayment

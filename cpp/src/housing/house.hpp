@@ -20,7 +20,7 @@ class IHouseOwner;
 
 class House {
 public:
-    House(std::int32_t id, std::int32_t quality) : id(id), quality_(quality) {}
+    House(std::int32_t iid, std::int32_t quality) : id(iid), quality_(quality) {}
 
     [[nodiscard]] bool isOnMarket() const noexcept { return saleRecord_ != nullptr; }
     [[nodiscard]] HouseOfferRecord* getSaleRecord() const noexcept { return saleRecord_; }
