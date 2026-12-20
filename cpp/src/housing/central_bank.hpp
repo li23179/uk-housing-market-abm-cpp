@@ -8,6 +8,10 @@
 
 #include "config/config.hpp"
 
+namespace housing::collectors {
+class CoreIndicators;
+}
+
 namespace housing {
 
 class CentralBank {
@@ -17,9 +21,10 @@ public:
     /// Set the initial policy from the config (a new object starts there; call init() only to restart a simulation on the same object).
     void init();
 
-    /// The central bank's policy, run monthly. Empty, as in Java (where it receives the core
-    /// indicators, which arrive with the collectors in phase 6).
-    void step() {}
+    /// The central bank's policy, run monthly after the markets clear: the place to change the
+    /// limits in response to the core indicators (e.g. tighten the first-time buyer LTV limit when
+    /// house price growth is high). Empty, as in Java, so the limits stay at their config values.
+    void step(const collectors::CoreIndicators& /*coreIndicators*/) {}
 
     [[nodiscard]] double getFirstTimeBuyerHardMaxLTV() const noexcept { return firstTimeBuyerHardMaxLTV_; }
     [[nodiscard]] double getHomeMoverHardMaxLTV() const noexcept { return homeMoverHardMaxLTV_; }

@@ -54,7 +54,7 @@ void Simulation::step(std::int32_t t) {
     householdStats_.record(construction_.getHousingStock());
     creditSupply_.postClearingRecord(bank_);
     bank_.step(static_cast<std::int32_t>(households_.size()));
-    centralBank_.step();
+    centralBank_.step(coreIndicators_);
 }
 
 void Simulation::clear(HousingMarket& market, collectors::HousingMarketStats& stats) {
