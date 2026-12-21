@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Run the Java or the C++ model for many seeds in parallel, one process per seed.
 
-    python3 -m scripts.python.cpp_port.run_seeds --model cpp  --seeds 1001-1200 --out tmp/level3/cpp
-    python3 -m scripts.python.cpp_port.run_seeds --model java --seeds 1-200     --out tmp/level3/java
+    python3 -m scripts.python.cpp_port.run_seeds --model cpp  --seeds 1001-1200 --out cpp/figures/runs/level3/v4.26/cpp
+    python3 -m scripts.python.cpp_port.run_seeds --model java --seeds 1-200     --out cpp/figures/runs/level3/v4.26/java
 
 Each seed's results go to <out>/seed-<k>/; its config is written to <out>/configs/seed-<k>.properties.
 The config is input-data-versions/<version>/config.properties with its data paths pointed at that

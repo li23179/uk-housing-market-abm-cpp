@@ -1,7 +1,8 @@
 """Time the Java and the C++ model against the number of households.
 
-    python3 -m scripts.python.cpp_port.benchmark_population run --out tmp/bench
-    .venv/bin/python -m scripts.python.cpp_port.benchmark_population plot --out tmp/bench
+    python3 -m scripts.python.cpp_port.benchmark_population run --out cpp/figures/benchmark \
+        --runs-dir cpp/figures/runs/benchmark
+    .venv/bin/python -m scripts.python.cpp_port.benchmark_population plot --out cpp/figures/benchmark
 
 `run` runs both models one process at a time (never in parallel, so they do not compete for the
 CPU, caches or memory bandwidth) for each household count (TARGET_POPULATION) and seed, with the
@@ -9,7 +10,8 @@ config otherwise as run_seeds.py writes it: v4.26, 2000 months, only the core in
 Sizes and seeds are interleaved and the two models alternate, so a slow spell of the machine does
 not fall on one model or one size. Each run's wall time, CPU time (user + system, all threads) and
 peak memory are measured on the model process itself and appended to <out>/results.csv; runs
-already there are skipped, so an interrupted benchmark can be resumed.
+already there are skipped, so an interrupted benchmark can be resumed. Each run's config and
+output go under --runs-dir (default <out>), in configs/ and runs/.
 
 `plot` writes <out>/scaling.png (time and memory against households, log-log, with the fitted
 scaling exponent) and prints the medians. It needs matplotlib (the repository's .venv).
@@ -62,6 +64,7 @@ def run(args: argparse.Namespace) -> int:
                 "java": [java_bin(), "-cp", build_and_classpath(), "housing.Model"]}
 
     out = args.out.resolve()
+    runs_dir = (args.runs_dir or args.out).resolve()
     results_path = out / "results.csv"
     done = {(r["model"], int(r["households"]), int(r["seed"])) for r in read_results(results_path)}
     plan = [(model, n, seed) for seed in args.seeds for n in args.households
@@ -76,9 +79,9 @@ def run(args: argparse.Namespace) -> int:
         if new_file:
             writer.writeheader()
         for i, (model, n, seed) in enumerate(plan, 1):
-            config = out / "configs" / f"{n}-{seed}.properties"
+            config = runs_dir / "configs" / f"{n}-{seed}.properties"
             write_config(args.version, seed, args.steps, {"TARGET_POPULATION": str(n)}, config)
-            output = out / "runs" / f"{model}-{n}-{seed}"
+            output = runs_dir / "runs" / f"{model}-{n}-{seed}"
             output.mkdir(parents=True, exist_ok=True)
             wall, cpu, peak, code = measure(commands[model] + ["-configFile", str(config),
                                                                "-outputFolder", str(output) + "/", "-dev"])
@@ -169,7 +172,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
     run_parser = sub.add_parser("run", help="run the benchmark")
-    run_parser.add_argument("--out", type=Path, required=True)
+    run_parser.add_argument("--out", type=Path, required=True, help="folder of results.csv")
+    run_parser.add_argument("--runs-dir", type=Path, help="folder for the runs' configs and output (default --out)")
     run_parser.add_argument("--households", default="1000,2000,5000,10000,20000,50000",
                             type=lambda s: [int(x) for x in s.split(",")])
     run_parser.add_argument("--seeds", default="1,2,3", type=lambda s: [int(x) for x in s.split(",")])

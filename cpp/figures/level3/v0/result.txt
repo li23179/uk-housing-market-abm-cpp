@@ -1,0 +1,8 @@
+reference: 200 runs under cpp/figures/runs/level3/v0/java
+candidate: 200 runs under cpp/figures/runs/level3/v0/cpp
+
+metric                                               status        diff/sd   CI low  CI high  note
+... 122 EQUIVALENT metrics hidden (use --verbose)
+
+margin ±0.5 reference SD, alpha 0.05, 90% CI in reference-SD units
+122 metrics: 122 EQUIVALENT, 0 INCONCLUSIVE, 0 DIFFERENT

@@ -1,0 +1,11 @@
+reference: 200 runs under cpp/figures/runs/level3/v4.26-before-tolerance/java
+candidate: 200 runs under cpp/figures/runs/level3/v4.26-before-tolerance/cpp
+
+metric                                               status        diff/sd   CI low  CI high  note
+Rental AvBidPrice [mean]                             DIFFERENT      -0.361   -0.524   -0.197  
+nBTLOwnerOccupier [mean]                             DIFFERENT      +0.571   +0.410   +0.733  
+nNewBTLMortgages [mean]                              INCONCLUSIVE   -0.353   -0.522   -0.185  
+... 119 EQUIVALENT metrics hidden (use --verbose)
+
+margin ±0.5 reference SD, alpha 0.05, 90% CI in reference-SD units
+122 metrics: 119 EQUIVALENT, 1 INCONCLUSIVE, 2 DIFFERENT

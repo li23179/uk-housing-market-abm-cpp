@@ -46,7 +46,7 @@ noise, so those parts are compared with Java value by value.
 | **Numerical identity**, C++ against itself | whole runs on one platform | **Level 4**: repeatability, run isolation, thread-count invariance | 7, 9 | done for phase 7 (thread counts: phase 9) |
 | **Distributional equivalence**, components | each random draw: which distribution and parameters | **Level 2**: KS and chi-square tests at fixed seeds | 2, 4, 5 | done for phases 2, 4 and 5 |
 | **Distributional equivalence**, whole model | every output metric | **Level 3**: TOST equivalence test, 200 Java runs against 200 C++ runs | 7, 8, 10 | v4.26, v0 and v4.0: 122 of 122 EQUIVALENT each (after the desired-balance tolerance, see Level 3) |
-| **Relational alignment** | responses to policy and parameter changes | **Level 5**: the same experiment in both models gives effects of the same sign and size | 7, 10 | planned (no tooling yet) |
+| **Relational alignment** | responses to policy and parameter changes | **Level 5**: the same experiment in both models gives effects of the same sign and size | 7, 10 | v4.26: 60 of 60 EQUIVALENT, no opposite sign (4 policy experiments × 15 core indicators) |
 
 Level 0 (build hygiene) is not a replication standard. It is a precondition for all of them:
 undefined behaviour or a data race makes every comparison meaningless.
@@ -335,7 +335,7 @@ DIFFERENT, so results from before this change are not comparable with those afte
 reference fixture was regenerated.
 
 **Comparison after the change, 2026-12-20** (the same seeds, Java 1–200 against C++ 1001–1200,
-runs in `tmp/level3/v4.26-tol/`): **122 of 122 EQUIVALENT**, so Level 3 passes for v4.26. The
+runs in `cpp/figures/runs/level3/v4.26/`, report and plots in [figures/level3/v4.26](figures/level3/v4.26)): **122 of 122 EQUIVALENT**, so Level 3 passes for v4.26. The
 metrics that failed before:
 
 | Metric | C++ − Java, in Java SDs (90% CI) |
@@ -348,7 +348,7 @@ This also confirms the diagnosis: with the knife-edge removed, the two models ag
 metric.
 
 **v0 and v4.0, 2026-12-20** (with the tolerance; the same seeds and settings, runs in
-`tmp/level3/v0/` and `tmp/level3/v4.0/`):
+`cpp/figures/runs/level3/v0/` and `v4.0/`, reports and plots in [figures/level3](figures/level3)):
 
 | Version | Result | Largest difference, in Java SDs (90% CI) |
 |---|---|---|
@@ -435,11 +435,22 @@ models agree, so all 60 pass with probability about 95%. The report also gives e
 in baseline across-run SDs, which shows whether an experiment moves an indicator at all.
 
 ```sh
-python3 -m scripts.python.cpp_port.relational_alignment run     --out tmp/level5/v4.26   # ~2 h
-python3 -m scripts.python.cpp_port.relational_alignment compare tmp/level5/v4.26
+python3 -m scripts.python.cpp_port.relational_alignment run     --out cpp/figures/runs/level5/v4.26   # ~2 h
+python3 -m scripts.python.cpp_port.relational_alignment compare cpp/figures/runs/level5/v4.26
 ```
 
-Status: running (2026-12-21).
+**Result (v4.26, 2026-12-21): passed.** 60 of 60 comparisons EQUIVALENT, none DIFFERENT, no
+OPPOSITE sign. Every experiment moves the indicators it should, most of them strongly: the Java
+effects reach 57 baseline SDs (owner-occupier debt to income under `ftb-ltv-0.75`), so the test
+compares real responses, not noise. The largest difference between the C++ and Java effects is
+0.26 effect SDs (owner-occupier LTI under `base-rate+1pp`), and every 90% CI lies within
+±0.44, inside the ±0.5 margin. In 11 of the 60 comparisons the CI excludes zero (about 6 are
+expected by chance); 6 of them are in `ftb-ltv-0.75` and 5 in `base-rate+1pp`, all smaller than
+0.26 effect SDs. These are small, detectable differences in response within the margin, not
+failures; they are worth watching when Level 5 is repeated at phase 10. The only effects without
+a sign are two under `base-rate+1pp` (house price growth, mortgage approvals) that are
+indistinguishable from zero in at least one model. Runs: `cpp/figures/runs/level5/v4.26`; report, per-seed data
+and plots: [figures/level5/v4.26](figures/level5/v4.26).
 
 ---
 
@@ -462,7 +473,7 @@ A phase is done when every check in its row passes.
 
 Current status: phases 1 to 6 pass their gates. Phase 7 passes Level 4 and Level 3 for v4.26,
 v0 and v4.0 (122 of 122 EQUIVALENT each, after the desired-balance tolerance was added to both
-models, see Level 3); Level 5 is not built yet.
+models, see Level 3) and Level 5 for v4.26 (60 of 60 EQUIVALENT): phase 7 passes its gate.
 
 ---
 
@@ -490,7 +501,7 @@ Java sample for Level 3 (here the self-check: seeds 1–100 against 101–200):
 
 ```bash
 ./mvnw -q -DskipTests compile
-export S=tmp/stat-selfcheck; mkdir -p $S/configs
+export S=cpp/figures/runs/stat-selfcheck; mkdir -p $S/configs
 # exported, not pasted into the xargs command: the classpath is too long for xargs -I
 export CP=$(./mvnw -q -Dexec.classpathScope=runtime -Dexec.executable=echo -Dexec.args='%classpath' exec:exec | tail -1)
 for seed in $(seq 1 200); do

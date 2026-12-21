@@ -4,8 +4,8 @@ Each run gives one value per metric: the mean (or SD) of an output column over m
 This draws, for every metric, the histogram of those values for Java and for C++, with the
 p-values of the same test stat_equivalence.py runs.
 
-    .venv/bin/python -m scripts.python.cpp_port.plot_distributions tmp/level3/v4.0/java \\
-        tmp/level3/v4.0/cpp --out tmp/v4.0 --title "v4.0" [--columns nBTL,"Sale HPI"] [--stats mean]
+    .venv/bin/python -m scripts.python.cpp_port.plot_distributions cpp/figures/runs/level3/v4.0/java \\
+        cpp/figures/runs/level3/v4.0/cpp --out cpp/figures/level3/v4.0/distributions --title "v4.0" [--columns nBTL,"Sale HPI"] [--stats mean]
 
 Writes <out>-mean.png and <out>-sd.png. One column gives a single plot, several give a grid.
 """

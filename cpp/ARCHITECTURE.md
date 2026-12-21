@@ -232,12 +232,14 @@ Results are not compared across platforms by seed: macOS and Linux standard libr
 the `<random>` distributions differently, so the same seed gives different (but equally valid)
 runs. Across platforms, Level 3 applies.
 
-### Level 5: relational alignment (planned)
+### Level 5: relational alignment
 
-Level 3 shows the models agree at fixed parameters; Level 5 will show they respond the same way
-to a policy change (for example, a tighter loan-to-value limit for first-time buyers), by
-applying the Level 3 test to effects (changed minus baseline) instead of levels. Its experiments
-and margin are still to be agreed.
+Level 3 shows the models agree at fixed parameters; Level 5 shows they respond the same way to a
+policy change, by applying the Level 3 test to effects (changed minus baseline, paired by seed)
+instead of levels. Four experiments on v4.26 (first-time-buyer LTV limit 0.75, LTI soft limit
+3.5, base rate +1 point, BTL probability ×2), 200 seeds per model, 15 core indicators each: 60
+of 60 EQUIVALENT and no effect of opposite sign
+(`scripts/python/cpp_port/relational_alignment.py`).
 
 ## 5. Status
 
@@ -249,7 +251,7 @@ and margin are still to be agreed.
 | 4 Agents | Level 1 and Level 2 | passed |
 | 5 Markets | Level 1 | passed |
 | 6 Collectors and output | Level 1, files byte for byte | passed |
-| 7 Main loop | Level 3, Level 4, Level 5 | Levels 3 and 4 passed; Level 5 to build |
+| 7 Main loop | Level 3, Level 4, Level 5 | passed |
 | 8 Backend switch | dashboard and scripts on the C++ model | to do |
 | 9 Parallel seeds | Level 4 with 1, 2 and N threads; TSan clean | to do |
 | 10 Optimisation | Levels 3 and 5 again after each optimisation | to do |

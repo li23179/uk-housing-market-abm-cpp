@@ -66,3 +66,6 @@ dashboard/.smoke-dist/
 
 # C++ port build output
 /cpp/build/
+
+# raw model runs behind cpp/figures (gigabytes; summaries and plots are committed)
+/cpp/figures/runs/

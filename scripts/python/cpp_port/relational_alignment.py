@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Relational alignment of the Java and C++ models (Level 5 of cpp/VERIFICATION.md).
 
-    python3 -m scripts.python.cpp_port.relational_alignment run     --out tmp/level5/v4.26
-    python3 -m scripts.python.cpp_port.relational_alignment compare tmp/level5/v4.26
+    python3 -m scripts.python.cpp_port.relational_alignment run     --out cpp/figures/runs/level5/v4.26
+    python3 -m scripts.python.cpp_port.relational_alignment compare cpp/figures/runs/level5/v4.26 \
+        --json cpp/figures/level5/v4.26/result.json --per-seed-csv cpp/figures/level5/v4.26/per-seed.csv
 
 Level 3 shows that the two models agree at the parameters tested. Level 5 shows that they also
 respond the same way when a policy changes, which is what the model is used for. Each experiment
@@ -36,6 +37,7 @@ Exit code: 0 pass, 1 any DIFFERENT or OPPOSITE, 2 otherwise (INCONCLUSIVE presen
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import math
 import statistics
@@ -189,6 +191,7 @@ class EffectResult:
     effect_java: float
     effect_cpp: float
     effect_java_in_baseline_sd: float | None
+    baseline_sd_java: float
     equivalence: MetricResult
 
 
@@ -221,7 +224,7 @@ def compare(args: argparse.Namespace) -> int:
             sign = "OPPOSITE" if sj * sc < 0 else "same" if sj == sc != 0 else "-"
             level_sd = statistics.stdev([run[indicator] for run in baseline_java.values()])
             results.append(EffectResult(experiment, indicator, equivalence.status, sign, mj, mc,
-                                        mj / level_sd if level_sd > 0 else None, equivalence))
+                                        mj / level_sd if level_sd > 0 else None, level_sd, equivalence))
 
     for result, adjusted in zip(results, holm_adjust([r.equivalence.p_difference for r in results])):
         result.equivalence.p_difference_holm = adjusted
@@ -231,12 +234,28 @@ def compare(args: argparse.Namespace) -> int:
     print_report(results, args.alpha, args.margin_sd)
     if args.json:
         args.json.write_text(json.dumps([asdict(r) for r in results], indent=2), encoding="utf-8")
+    if args.per_seed_csv:
+        write_per_seed_csv(args.per_seed_csv, sides)
 
     if any(r.status == DIFFERENT or r.sign == "OPPOSITE" for r in results):
         return EXIT_DIFFERENT
     if any(r.status == INCONCLUSIVE for r in results):
         return EXIT_INCONCLUSIVE
     return EXIT_EQUIVALENT
+
+
+def write_per_seed_csv(path: Path, sides: dict[tuple[str, str], dict[int, dict[str, float]]]) -> None:
+    """One row per experiment, model, seed and indicator: baseline, experiment and effect."""
+    with path.open("w", newline="", encoding="utf-8") as f:
+        writer = csv.writer(f)
+        writer.writerow(["experiment", "model", "seed", "indicator", "baseline", "changed", "effect"])
+        for experiment in EXPERIMENTS:
+            for model in MODELS:
+                baseline, changed = sides[(BASELINE, model)], sides[(experiment, model)]
+                for seed in sorted(baseline):
+                    for indicator in sorted(set(baseline[seed]) & set(changed[seed])):
+                        b, c = baseline[seed][indicator], changed[seed][indicator]
+                        writer.writerow([experiment, model, seed, indicator, repr(b), repr(c), repr(c - b)])
 
 
 def _fmt(x: float | None, width: int = 8) -> str:
@@ -288,6 +307,8 @@ def main(argv: list[str] | None = None) -> int:
     compare_parser.add_argument("--margin-sd", type=float, default=DEFAULT_MARGIN_SD,
                                 help="equivalence margin in Java per-seed effect SDs")
     compare_parser.add_argument("--json", type=Path, help="also write every result to this JSON file")
+    compare_parser.add_argument("--per-seed-csv", type=Path,
+                                help="also write every seed's baseline, experiment and effect to this CSV")
 
     args = parser.parse_args(argv)
     return run(args) if args.command == "run" else compare(args)

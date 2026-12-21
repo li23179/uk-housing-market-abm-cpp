@@ -1,0 +1,9 @@
+reference: 200 runs under cpp/figures/runs/level3/v4.26-before-tolerance/java
+candidate: 200 runs under cpp/figures/runs/level3/v4.26-before-tolerance/cpp-nofma
+
+metric                                               status        diff/sd   CI low  CI high  note
+nBTLOwnerOccupier [mean]                             DIFFERENT      +0.590   +0.433   +0.747  
+... 121 EQUIVALENT metrics hidden (use --verbose)
+
+margin ±0.5 reference SD, alpha 0.05, 90% CI in reference-SD units
+122 metrics: 121 EQUIVALENT, 0 INCONCLUSIVE, 1 DIFFERENT

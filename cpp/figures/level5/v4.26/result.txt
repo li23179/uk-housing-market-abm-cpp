@@ -1,0 +1,70 @@
+ftb-ltv-0.75: 200 Java and 200 C++ seed pairs
+lti-soft-3.5: 200 Java and 200 C++ seed pairs
+base-rate+1pp: 200 Java and 200 C++ seed pairs
+btl-probability-x2: 200 Java and 200 C++ seed pairs
+
+experiment           indicator            status       sign       Java eff    C++ eff  eff/bSD diff/eSD  CI low CI high
+ftb-ltv-0.75         advancesToBTL        EQUIVALENT   same           6291       6515  +13.624   +0.218  +0.052  +0.385
+ftb-ltv-0.75         advancesToFTB        EQUIVALENT   same     -1.211e+04  -1.21e+04  -37.377   +0.019  -0.144  +0.182
+ftb-ltv-0.75         advancesToHM         EQUIVALENT   same          -4404      -4290   -5.841   +0.143  -0.027  +0.312
+ftb-ltv-0.75         btlLTV               EQUIVALENT   same          13.54      13.76  +15.715   +0.232  +0.071  +0.392
+ftb-ltv-0.75         creditGrowth         EQUIVALENT   same       -0.07161   -0.06438   -0.783   +0.073  -0.088  +0.235
+ftb-ltv-0.75         debtToIncome         EQUIVALENT   same         -47.77      -47.7  -49.502   +0.061  -0.105  +0.227
+ftb-ltv-0.75         housePriceGrowth     EQUIVALENT   same        -0.0667   -0.06287   -1.211   +0.064  -0.095  +0.223
+ftb-ltv-0.75         housingTransactions  EQUIVALENT   same          -1127     -734.9   -0.574   +0.182  +0.015  +0.350
+ftb-ltv-0.75         interestRateSpread   EQUIVALENT   same      -0.006873  -0.006802  -15.516   +0.147  -0.022  +0.315
+ftb-ltv-0.75         mortgageApprovals    EQUIVALENT   same     -1.022e+04      -9876   -7.979   +0.227  +0.060  +0.393
+ftb-ltv-0.75         ooDebtToIncome       EQUIVALENT   same         -53.39     -53.41  -57.766   -0.019  -0.183  +0.145
+ftb-ltv-0.75         ooLTI                EQUIVALENT   same        -0.1395    -0.1344  -10.012   +0.235  +0.071  +0.399
+ftb-ltv-0.75         ooLTV                EQUIVALENT   same         -8.906      -8.87  -50.234   +0.148  -0.013  +0.308
+ftb-ltv-0.75         priceToIncome        EQUIVALENT   same         -1.294     -1.309  -17.587   -0.221  -0.395  -0.048
+ftb-ltv-0.75         rentalYield          EQUIVALENT   same          1.928      1.947  +18.177   +0.165  -0.003  +0.333
+lti-soft-3.5         advancesToBTL        EQUIVALENT   same         -469.2     -397.8   -1.016   +0.091  -0.070  +0.252
+lti-soft-3.5         advancesToFTB        EQUIVALENT   same         -430.9     -419.6   -1.330   +0.026  -0.132  +0.184
+lti-soft-3.5         advancesToHM         EQUIVALENT   same           1506       1489   +1.998   -0.012  -0.172  +0.147
+lti-soft-3.5         btlLTV               EQUIVALENT   same          5.035      5.003   +5.843   -0.028  -0.190  +0.134
+lti-soft-3.5         creditGrowth         EQUIVALENT   same       -0.04873   -0.03746   -0.533   +0.106  -0.054  +0.266
+lti-soft-3.5         debtToIncome         EQUIVALENT   same          -12.1     -12.11  -12.535   -0.009  -0.171  +0.152
+lti-soft-3.5         housePriceGrowth     EQUIVALENT   same       -0.04961   -0.04581   -0.901   +0.059  -0.105  +0.222
+lti-soft-3.5         housingTransactions  EQUIVALENT   same           3329       3405   +1.695   +0.028  -0.131  +0.187
+lti-soft-3.5         interestRateSpread   EQUIVALENT   same      -0.001396  -0.001376   -3.151   +0.035  -0.125  +0.194
+lti-soft-3.5         mortgageApprovals    EQUIVALENT   same          606.1      671.8   +0.473   +0.036  -0.123  +0.194
+lti-soft-3.5         ooDebtToIncome       EQUIVALENT   same         -10.41     -10.54  -11.262   -0.077  -0.237  +0.084
+lti-soft-3.5         ooLTI                EQUIVALENT   same         -0.198     -0.198  -14.216   -0.001  -0.166  +0.164
+lti-soft-3.5         ooLTV                EQUIVALENT   same         -0.978    -0.9912   -5.516   -0.057  -0.217  +0.103
+lti-soft-3.5         priceToIncome        EQUIVALENT   same        -0.4956    -0.4973   -6.735   -0.018  -0.183  +0.147
+lti-soft-3.5         rentalYield          EQUIVALENT   same         0.7022     0.6952   +6.622   -0.044  -0.206  +0.119
+base-rate+1pp        advancesToBTL        EQUIVALENT   same          -1139      -1194   -2.467   -0.082  -0.255  +0.092
+base-rate+1pp        advancesToFTB        EQUIVALENT   same          101.2      137.8   +0.312   +0.084  -0.086  +0.254
+base-rate+1pp        advancesToHM         EQUIVALENT   same          742.8      926.3   +0.985   +0.170  +0.006  +0.333
+base-rate+1pp        btlLTV               EQUIVALENT   same         -2.348     -2.169   -2.725   +0.164  +0.008  +0.321
+base-rate+1pp        creditGrowth         EQUIVALENT   same        0.04531     0.0455   +0.496   +0.002  -0.166  +0.169
+base-rate+1pp        debtToIncome         EQUIVALENT   same         -2.794     -2.657   -2.895   +0.104  -0.062  +0.271
+base-rate+1pp        housePriceGrowth     EQUIVALENT   -           -0.0104   -0.01503   -0.189   -0.062  -0.234  +0.111
+base-rate+1pp        housingTransactions  EQUIVALENT   same          609.4      901.7   +0.310   +0.110  -0.053  +0.272
+base-rate+1pp        interestRateSpread   EQUIVALENT   same     -0.0006858 -0.0006004   -1.548   +0.161  -0.008  +0.330
+base-rate+1pp        mortgageApprovals    EQUIVALENT   -              -295       -130   -0.230   +0.100  -0.064  +0.264
+base-rate+1pp        ooDebtToIncome       EQUIVALENT   same          2.034      2.195   +2.201   +0.121  -0.047  +0.289
+base-rate+1pp        ooLTI                EQUIVALENT   same        -0.0344   -0.02913   -2.470   +0.259  +0.086  +0.432
+base-rate+1pp        ooLTV                EQUIVALENT   same        -0.4456    -0.4673   -2.513   -0.084  -0.245  +0.076
+base-rate+1pp        priceToIncome        EQUIVALENT   same         -0.205    -0.2216   -2.786   -0.200  -0.364  -0.037
+base-rate+1pp        rentalYield          EQUIVALENT   same         0.5087     0.5417   +4.797   +0.212  +0.054  +0.370
+btl-probability-x2   advancesToBTL        EQUIVALENT   same          972.4       1000   +2.106   +0.030  -0.123  +0.182
+btl-probability-x2   advancesToFTB        EQUIVALENT   same          -3824      -3864  -11.804   -0.079  -0.240  +0.082
+btl-probability-x2   advancesToHM         EQUIVALENT   same     -1.809e+04 -1.816e+04  -23.989   -0.072  -0.238  +0.094
+btl-probability-x2   btlLTV               EQUIVALENT   same         -12.08        -12  -14.021   +0.069  -0.097  +0.235
+btl-probability-x2   creditGrowth         EQUIVALENT   same       -0.07673   -0.08196   -0.839   -0.042  -0.203  +0.120
+btl-probability-x2   debtToIncome         EQUIVALENT   same         -28.38     -28.65  -29.406   -0.111  -0.271  +0.050
+btl-probability-x2   housePriceGrowth     EQUIVALENT   same        0.02403    0.02076   +0.437   -0.042  -0.205  +0.121
+btl-probability-x2   housingTransactions  EQUIVALENT   same     -3.973e+04 -3.991e+04  -20.231   -0.058  -0.216  +0.099
+btl-probability-x2   interestRateSpread   EQUIVALENT   same      -0.006979  -0.006978  -15.754   +0.001  -0.154  +0.156
+btl-probability-x2   mortgageApprovals    EQUIVALENT   same     -2.094e+04 -2.102e+04  -16.345   -0.041  -0.196  +0.114
+btl-probability-x2   ooDebtToIncome       EQUIVALENT   same         -36.03     -36.39  -38.977   -0.154  -0.315  +0.007
+btl-probability-x2   ooLTI                EQUIVALENT   same       0.009682   0.007083   +0.695   -0.107  -0.273  +0.059
+btl-probability-x2   ooLTV                EQUIVALENT   same          2.104      2.077  +11.866   -0.107  -0.273  +0.058
+btl-probability-x2   priceToIncome        EQUIVALENT   same         0.8175     0.8025  +11.109   -0.084  -0.245  +0.076
+btl-probability-x2   rentalYield          EQUIVALENT   same         -1.382     -1.372  -13.031   +0.073  -0.092  +0.239
+
+eff/bSD: Java effect in Java baseline across-run SDs (how much the policy moves it)
+diff/eSD and CI: C++ minus Java effect in Java per-seed effect SDs; margin ±0.5, alpha 0.05, 90% CI
+60 comparisons: 60 EQUIVALENT, 0 INCONCLUSIVE, 0 DIFFERENT; 0 OPPOSITE signs

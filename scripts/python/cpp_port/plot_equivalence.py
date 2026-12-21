@@ -7,9 +7,9 @@ equivalence margin (grey band). Beside each row: the TOST p-value (equivalent wh
 the two-sided Welch p-value of a difference, and that p-value after the Holm correction (DIFFERENT
 when below alpha).
 
-    python3 -m scripts.python.cpp_port.stat_equivalence tmp/level3/v4.0/java tmp/level3/v4.0/cpp \\
-        --json tmp/level3-v4.0.json
-    .venv/bin/python -m scripts.python.cpp_port.plot_equivalence tmp/level3-v4.0.json \\
+    python3 -m scripts.python.cpp_port.stat_equivalence cpp/figures/runs/level3/v4.0/java \\
+        cpp/figures/runs/level3/v4.0/cpp --json cpp/figures/level3/v4.0/result.json
+    .venv/bin/python -m scripts.python.cpp_port.plot_equivalence cpp/figures/level3/v4.0/result.json \\
         --title "v4.0: Java seeds 1-200 against C++ seeds 1001-1200"
 
 Writes a PNG next to the JSON unless --out is given. Needs matplotlib (the repository's .venv).

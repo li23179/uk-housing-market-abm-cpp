@@ -3,6 +3,9 @@
 
     python3 -m scripts.python.cpp_port.stat_equivalence <reference_dir> <candidate_dir> [options]
 
+(e.g. cpp/figures/runs/level3/v4.26/java cpp/figures/runs/level3/v4.26/cpp; cpp/figures/regenerate.sh
+writes every committed report).
+
 This is how the C++ port is compared with the Java model as a whole: the port draws other random
 numbers than Java (std::mt19937_64 and the <random> distributions), so the same seed gives other
 runs, and only the distribution of results over many seeds can be compared. Make the runs with
@@ -46,6 +49,7 @@ Exit code: 0 all metrics EQUIVALENT, 1 any DIFFERENT, 2 otherwise (INCONCLUSIVE 
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import math
 import statistics
@@ -314,6 +318,19 @@ def print_report(results: list[MetricResult], alpha: float, margin_sd: float, ve
           f"{counts[INCONCLUSIVE]} INCONCLUSIVE, {counts[DIFFERENT]} DIFFERENT")
 
 
+def write_per_run_csv(path: Path, sides: dict[str, dict[str, list[float]]],
+                      side_runs: dict[str, tuple[Path, list[Path]]], metrics: list[str]) -> None:
+    """One row per run: its side, its folder relative to the side's directory, every metric."""
+    metrics = sorted(metrics)
+    with path.open("w", newline="", encoding="utf-8") as f:
+        writer = csv.writer(f)
+        writer.writerow(["side", "run", *metrics])
+        for label, (directory, runs) in side_runs.items():
+            for index, run in enumerate(runs):
+                writer.writerow([label, run.parent.relative_to(directory).as_posix(),
+                                 *(repr(sides[label][m][index]) for m in metrics)])
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("reference", type=Path, help="directory of reference runs (e.g. Java)")
@@ -328,6 +345,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--margin-sd", type=float, default=DEFAULT_MARGIN_SD,
                         help="equivalence margin in reference across-run SDs")
     parser.add_argument("--json", type=Path, help="also write every result to this JSON file")
+    parser.add_argument("--per-run-csv", type=Path,
+                        help="also write every run's metric values (one row per run) to this CSV")
     parser.add_argument("--verbose", action="store_true", help="list EQUIVALENT metrics too")
     args = parser.parse_args(argv)
 
@@ -337,6 +356,7 @@ def main(argv: list[str] | None = None) -> int:
         return EXIT_BAD_INPUT
 
     sides = {}
+    side_runs = {}
     for label, directory in (("reference", args.reference), ("candidate", args.candidate)):
         runs, metrics = collect_metrics(directory, args.pattern, args.window_start,
                                         args.window_end, stats)
@@ -346,6 +366,7 @@ def main(argv: list[str] | None = None) -> int:
             return EXIT_BAD_INPUT
         print(f"{label}: {len(runs)} runs under {directory}")
         sides[label] = metrics
+        side_runs[label] = (directory, runs)
 
     if args.columns:
         wanted = {c.strip() for c in args.columns.split(",")}
@@ -366,6 +387,8 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.json:
         args.json.write_text(json.dumps([asdict(r) for r in results], indent=2), encoding="utf-8")
+    if args.per_run_csv:
+        write_per_run_csv(args.per_run_csv, sides, side_runs, [r.metric for r in results])
 
     if any(r.status == DIFFERENT for r in results):
         return EXIT_DIFFERENT

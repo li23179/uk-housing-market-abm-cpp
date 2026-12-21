@@ -7,8 +7,8 @@ the full method and results are in [VERIFICATION.md](VERIFICATION.md).
 
 **Status:** phases 1 to 7 are ported: the executable runs whole simulations with the same options
 and output files as the Java model. Compared with Java over 200 runs per side, 122 of 122 output
-metrics are equivalent for each of v4.26, v0 and v4.0. Still to do for phase 7: Level 5
-(relational alignment).
+metrics are equivalent for each of v4.26, v0 and v4.0, and four policy experiments move the 15
+core indicators by equivalent amounts in both models (Level 5). Next: phase 8, the backend switch.
 
 - [Requirements](#requirements)
 - [Build](#build)
@@ -150,11 +150,11 @@ for number. Instead, many runs of each are compared statistically (Level 3 of
 export JAVA_HOME=$(ls -d ~/Library/Java/JavaVirtualMachines/*/Contents/Home | head -1)
 
 # 1. 200 runs of each model, with different seeds (about 11 and 14 minutes)
-python3 -m scripts.python.cpp_port.run_seeds --model cpp  --seeds 1001-1200 --out tmp/level3/v4.26/cpp
-python3 -m scripts.python.cpp_port.run_seeds --model java --seeds 1-200     --out tmp/level3/v4.26/java
+python3 -m scripts.python.cpp_port.run_seeds --model cpp  --seeds 1001-1200 --out cpp/figures/runs/level3/v4.26/cpp
+python3 -m scripts.python.cpp_port.run_seeds --model java --seeds 1-200     --out cpp/figures/runs/level3/v4.26/java
 
 # 2. The equivalence test: Java first (the reference), C++ second
-python3 -m scripts.python.cpp_port.stat_equivalence tmp/level3/v4.26/java tmp/level3/v4.26/cpp
+python3 -m scripts.python.cpp_port.stat_equivalence cpp/figures/runs/level3/v4.26/java cpp/figures/runs/level3/v4.26/cpp
 ```
 
 - `run_seeds` runs several seeds at once (one per CPU core but one; `--workers` to change),
@@ -174,13 +174,18 @@ python3 -m venv .venv && .venv/bin/pip install matplotlib numpy
 
 ```bash
 # Forest plot: every metric's difference with its CI against the margin, with p-values
-python3 -m scripts.python.cpp_port.stat_equivalence tmp/level3/v4.26/java tmp/level3/v4.26/cpp --json tmp/v4.26.json
-.venv/bin/python -m scripts.python.cpp_port.plot_equivalence tmp/v4.26.json --title "v4.26"
+python3 -m scripts.python.cpp_port.stat_equivalence cpp/figures/runs/level3/v4.26/java cpp/figures/runs/level3/v4.26/cpp \
+    --json cpp/figures/level3/v4.26/result.json
+.venv/bin/python -m scripts.python.cpp_port.plot_equivalence cpp/figures/level3/v4.26/result.json --title "v4.26"
 
 # Histograms of the per-run values, Java against C++ (all metrics, or one with --columns)
-.venv/bin/python -m scripts.python.cpp_port.plot_distributions tmp/level3/v4.26/java tmp/level3/v4.26/cpp \
-    --columns nBTLOwnerOccupier --out tmp/v4.26-nBTLOwnerOccupier --title "v4.26"
+.venv/bin/python -m scripts.python.cpp_port.plot_distributions cpp/figures/runs/level3/v4.26/java cpp/figures/runs/level3/v4.26/cpp \
+    --columns nBTLOwnerOccupier --out cpp/figures/level3/v4.26/nBTLOwnerOccupier --title "v4.26"
 ```
+
+Run outputs go in `cpp/figures/runs/` (ignored by git); reports and plots in `cpp/figures/`.
+[cpp/figures/README.md](figures/README.md) lists every committed result and plot, and
+`cpp/figures/regenerate.sh` rebuilds them all from the runs.
 
 ## How the model works
 
