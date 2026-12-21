@@ -223,7 +223,7 @@ GitHub Actions validates:
 - `./mvnw test` whenever model or Maven inputs change (`src/**`, `pom.xml`, `mvnw`, `mvnw.cmd`, or `.mvn/**`)
 - a real cloud experiment smoke only for an explicitly enabled manual cloud deployment, using `v0o7` with `N_STEPS=1`, `N_SIMS=1`, and sensitivity `maxWorkers=2`; the smoke fails if the EC2 runner is not already running and SSM-online
 
-Pushes to `master` run the applicable checks only. To deploy a changed AWS surface, manually run **Dashboard CI** from `master`, choose the target, and set **deploy_to_cloud** to `true`:
+Pushes and pull requests to `main` run the applicable checks only. Deploy jobs still require `master`, so they never run in this repository. To deploy a changed AWS surface, manually run **Dashboard CI** from `master`, choose the target, and set **deploy_to_cloud** to `true`:
 
 - frontend changes sync `dashboard/dist` to the configured S3 bucket and invalidate CloudFront
 - API changes push a new ECR image and update the configured ECS service task definition

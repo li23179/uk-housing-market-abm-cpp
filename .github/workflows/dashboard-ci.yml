@@ -21,7 +21,7 @@ on:
         type: boolean
   pull_request:
     branches:
-      - master
+      - main
     paths:
       - .dockerignore
       - .github/aws/**
@@ -36,7 +36,7 @@ on:
       - src/**
   push:
     branches:
-      - master
+      - main
     paths:
       - .dockerignore
       - .github/aws/**
