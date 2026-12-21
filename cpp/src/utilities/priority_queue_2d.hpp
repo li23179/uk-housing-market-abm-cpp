@@ -29,15 +29,16 @@
 #include <stdexcept>
 #include <utility>
 
-
 namespace housing::utilities {
 
 template <typename E, typename Comparator>
 class PriorityQueue2D {
+    /// std::set ordering from XYCompare.
     struct XYLess {
         Comparator comparator;
         bool operator()(const E& a, const E& b) const { return comparator.XYCompare(a, b) < 0; }
     };
+    /// std::set ordering from XCompare.
     struct XLess {
         Comparator comparator;
         bool operator()(const E& a, const E& b) const { return comparator.XCompare(a, b) < 0; }
@@ -46,6 +47,7 @@ class PriorityQueue2D {
     using XSet = std::set<E, XLess>;
 
 public:
+    /// An empty queue ordered by `comparator`.
     explicit PriorityQueue2D(Comparator comparator = Comparator())
         : comparator_(comparator), xySortedElements_(XYLess{comparator}), uncoveredElements_(XLess{comparator}) {}
 
@@ -53,8 +55,10 @@ public:
     /// out of the uncovered set.
     class Iter {
     public:
+        /// Elements left.
         [[nodiscard]] bool hasNext() const { return next_ != queue_->xySortedElements_.end(); }
 
+        /// The next element; throws std::out_of_range at the end.
         const E& next() {
             if (!hasNext()) throw std::out_of_range("PriorityQueue2D iterator has no next element");
             last_ = next_++;
@@ -62,6 +66,7 @@ public:
             return *last_;
         }
 
+        /// Remove the element next() returned from both sets; throws std::logic_error without one.
         void remove() {
             if (!hasLast_) throw std::logic_error("PriorityQueue2D iterator remove() without next()");
             E element = *last_;
@@ -72,6 +77,7 @@ public:
 
     private:
         friend class PriorityQueue2D;
+        /// At the first XY-sorted element (PriorityQueue2D::iterator).
         explicit Iter(PriorityQueue2D* queue) : queue_(queue), next_(queue->xySortedElements_.begin()) {}
 
         PriorityQueue2D* queue_;
@@ -113,17 +119,21 @@ public:
         removeFromUncovered(element);
     }
 
+    /// Number of elements.
     [[nodiscard]] std::int32_t size() const noexcept { return static_cast<std::int32_t>(xySortedElements_.size()); }
 
+    /// Remove every element.
     void clear() {
         uncoveredElements_.clear();
         xySortedElements_.clear();
     }
 
+    /// A Java-style iterator over the XY-sorted elements (see Iter).
     [[nodiscard]] Iter iterator() { return Iter(this); }
 
     /// Read-only range over the XY-sorted elements.
     [[nodiscard]] auto begin() const noexcept { return xySortedElements_.begin(); }
+    /// End of that range.
     [[nodiscard]] auto end() const noexcept { return xySortedElements_.end(); }
 
 private:

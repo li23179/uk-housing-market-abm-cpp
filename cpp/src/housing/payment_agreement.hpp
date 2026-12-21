@@ -22,8 +22,8 @@ public:
     /// The next monthly payment without making it: 0 once no payments are left.
     [[nodiscard]] double nextPayment() const noexcept { return nPayments == 0 ? 0.0 : monthlyPayment; }
 
-    std::int32_t nPayments = 0;
-    double monthlyPayment = 0.0;
+    std::int32_t nPayments = 0;     ///< payments left
+    double monthlyPayment = 0.0;  ///< amount of each payment
 };
 
 /// The party a mortgage is owed to. Java calls Model.bank.endMortgageContract when a mortgage is
@@ -54,16 +54,19 @@ public:
     /// Pay off the whole principal.
     double payoff() { return payoff(principal); }
 
+    /// Annual interest rate: the monthly rate times 12.
     [[nodiscard]] double getAnnualInterestRate() const noexcept { return monthlyInterestRate * 12.0; }
+    /// Payments left.
     [[nodiscard]] std::int32_t getMaturity() const noexcept { return nPayments; }
+    /// The bank that lent it.
     [[nodiscard]] MortgageLender& lender() const noexcept { return *lender_; }
 
-    double downPayment = 0.0;
-    double purchasePrice = 0.0;
-    const bool isBuyToLet;
-    const bool isFirstTimeBuyer;
+    double downPayment = 0.0;    ///< paid in cash at purchase
+    double purchasePrice = 0.0;  ///< price paid (for an inherited house, the deceased's price)
+    const bool isBuyToLet;       ///< a loan for an investment property
+    const bool isFirstTimeBuyer; ///< a home loan to a first-time buyer
     double principal = 0.0;  ///< Remaining principal to be paid off
-    double monthlyInterestRate = 0.0;
+    double monthlyInterestRate = 0.0;  ///< fixed at signing
 
 private:
     MortgageLender* lender_;
@@ -76,7 +79,7 @@ public:
     /// Tell the landlord, if any, to recompute its rental income (after the final payment).
     void invalidateLandlordRentalIncome() const;
 
-    Household* landlord = nullptr;
+    Household* landlord = nullptr;  ///< null once the landlord has dropped the tenancy
 };
 
 }  // namespace housing

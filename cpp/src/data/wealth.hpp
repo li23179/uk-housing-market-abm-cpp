@@ -12,6 +12,7 @@
 
 namespace housing::data {
 
+/// Desired bank balance given income and propensity to save.
 class Wealth {
 public:
     /// Reads config.DATA_WEALTH_GIVEN_INCOME.
@@ -28,10 +29,6 @@ public:
     /// to its range. As in Java, a log income exactly equal to the upper bound throws
     /// std::out_of_range (BinnedData.getBinAt; see binned_data.hpp).
     [[nodiscard]] double getDesiredBankBalance(double annualGrossTotalIncome, double propensityToSave) const;
-
-    [[nodiscard]] const utilities::BinnedData<utilities::Pdf>& lnWealthGivenLnIncome() const noexcept {
-        return lnWealthGivenLnIncome_;
-    }
 
 private:
     utilities::BinnedData<utilities::Pdf> lnWealthGivenLnIncome_;

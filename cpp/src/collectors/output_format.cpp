@@ -18,6 +18,7 @@ struct Decimal {
     int point = 0;
 };
 
+/// The Decimal of a finite, non-zero x, from std::to_chars's shortest round-trip form.
 Decimal shortestDecimal(double x) {
     char buffer[64];
     auto result = std::to_chars(buffer, buffer + sizeof(buffer), std::fabs(x), std::chars_format::scientific);
@@ -81,6 +82,7 @@ std::string nonFinite(double x) {
     return {};
 }
 
+/// The i-th significant digit, '0' outside the digits held (so rounding can read past the end).
 char digitAt(const Decimal& d, int i) {
     return i >= 0 && i < static_cast<int>(d.digits.size()) ? d.digits[static_cast<std::size_t>(i)] : '0';
 }

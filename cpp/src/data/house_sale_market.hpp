@@ -10,6 +10,7 @@
 
 namespace housing::data {
 
+/// data.HouseSaleMarket: reference sale prices and rents per quality band.
 class HouseSaleMarket {
 public:
     /// Uses HOUSE_PRICES_SCALE/SHAPE, RENTAL_PRICES_SCALE/SHAPE and derived N_QUALITIES. Throws
@@ -22,7 +23,9 @@ public:
     /// with commons-math to about 1e-9 relative, the accuracy of commons-math's own solver.
     [[nodiscard]] static std::vector<double> setupReferencePrices(double scale, double shape, int nQualities);
 
+    /// Reference sale price of each quality band, cheapest first.
     [[nodiscard]] const std::vector<double>& getReferencePricePerQuality() const noexcept { return referencePrices_; }
+    /// Reference monthly rent of each quality band, cheapest first.
     [[nodiscard]] const std::vector<double>& getReferenceRentalPricePerQuality() const noexcept {
         return referenceRentalPrices_;
     }

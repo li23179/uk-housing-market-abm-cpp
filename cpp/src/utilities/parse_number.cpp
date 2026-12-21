@@ -9,6 +9,7 @@
 namespace housing::utilities {
 namespace {
 
+/// The characters std::isspace accepts in the "C" locale.
 constexpr bool isSpace(char c) noexcept {
     return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f' || c == '\v';
 }

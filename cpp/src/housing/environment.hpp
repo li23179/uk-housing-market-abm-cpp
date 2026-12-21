@@ -33,10 +33,11 @@ using Population = std::vector<std::unique_ptr<Household>>;
 /// Read-only input data the agents use, built once from a config. Nothing in it changes during a
 /// run, so runs with the same config may share one.
 struct AgentData {
+    /// Read the files the config names and set up the distributions.
     explicit AgentData(const config::Config& config);
 
-    data::EmploymentIncome employmentIncome;
-    data::Wealth wealth;
+    data::EmploymentIncome employmentIncome;  ///< income given age and percentile
+    data::Wealth wealth;                      ///< desired bank balance given income
     /// Probability of being a buy-to-let investor, by income percentile.
     utilities::BinnedDataDouble btlProbability;
     /// Initial mark-up of sale and rent prices over the average for the quality.
@@ -49,17 +50,17 @@ struct AgentData {
 
 /// References to the objects of one run that agents use.
 struct Environment {
-    const config::Config& config;
-    const AgentData& data;
-    std::mt19937_64& rng;
-    const Government& government;
-    const CentralBank& centralBank;
-    Bank& bank;
-    HousingMarketPort& saleMarket;
-    HousingMarketPort& rentalMarket;
-    const HousingMarketStatsView& housingMarketStats;
-    const RentalMarketStatsView& rentalMarketStats;
-    HouseholdStatsSink& householdStats;
+    const config::Config& config;                      ///< the run's settings
+    const AgentData& data;                             ///< input distributions
+    std::mt19937_64& rng;                              ///< the run's only random number generator
+    const Government& government;                      ///< tax and national insurance
+    const CentralBank& centralBank;                    ///< policy limits
+    Bank& bank;                                        ///< the mortgage lender
+    HousingMarketPort& saleMarket;                     ///< where houses are bought and sold
+    HousingMarketPort& rentalMarket;                   ///< where houses are let
+    const HousingMarketStatsView& housingMarketStats;  ///< sale prices, HPI and its growth
+    const RentalMarketStatsView& rentalMarketStats;    ///< rents, yields and occupancy
+    HouseholdStatsSink& householdStats;                ///< where households report cash flows
     /// The current month (Java: Model.getTime()).
     const std::int32_t& time;
 };

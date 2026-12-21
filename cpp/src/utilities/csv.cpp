@@ -11,6 +11,7 @@ namespace {
 constexpr char kDelimiter = ',';
 constexpr char kQuote = '"';
 
+/// A CR or LF.
 constexpr bool isLineBreak(char c) noexcept { return c == '\n' || c == '\r'; }
 
 /// commons-csv Lexer.isWhitespace: Character.isWhitespace and not the delimiter (ASCII subset).

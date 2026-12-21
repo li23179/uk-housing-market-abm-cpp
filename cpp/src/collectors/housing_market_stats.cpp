@@ -29,10 +29,6 @@ HousingMarketStats::HousingMarketStats(const config::Config& config, const std::
     HousingMarketStats::init();
 }
 
-std::size_t HousingMarketStats::quality(std::int32_t q) const {
-    return static_cast<std::size_t>(q);
-}
-
 //----- Initialisation -----//
 
 void HousingMarketStats::init() {
@@ -42,8 +38,6 @@ void HousingMarketStats::init() {
     nUnsoldNewBuild_ = 0;
     sumBidPrices_ = 0.0;
     sumOfferPrices_ = 0.0;
-    offerPrices_.clear();
-    bidPrices_.clear();
 
     std::fill(nSalesArray_.begin(), nSalesArray_.end(), 0);
     nFTBSales_ = 0;
@@ -99,21 +93,11 @@ void HousingMarketStats::preClearingRecord(const HousingMarket& market, std::int
         }
     }
 
-    // Bid and offer prices, and their sums
+    // Sums of bid and offer prices
     sumBidPrices_ = 0.0;
     sumOfferPrices_ = 0.0;
-    bidPrices_.clear();
-    bidPrices_.reserve(static_cast<std::size_t>(nBuyers_));
-    for (const HouseBidderRecord* bid : market.getBids()) {
-        sumBidPrices_ += bid->getPrice();
-        bidPrices_.push_back(bid->getPrice());
-    }
-    offerPrices_.clear();
-    offerPrices_.reserve(static_cast<std::size_t>(nSellers_));
-    for (const housing::HousingMarketRecord* sale : market.getOffersPQ()) {
-        sumOfferPrices_ += sale->getPrice();
-        offerPrices_.push_back(sale->getPrice());
-    }
+    for (const HouseBidderRecord* bid : market.getBids()) sumBidPrices_ += bid->getPrice();
+    for (const housing::HousingMarketRecord* sale : market.getOffersPQ()) sumOfferPrices_ += sale->getPrice();
 }
 
 //----- During clearing -----//
@@ -191,21 +175,23 @@ void HousingMarketStats::postClearingRecord(const HousingMarket& market) {
     }
 }
 
+double HousingMarketStats::quarterHPI(std::int32_t monthsBack) const {
+    // The record always holds HPI_RECORD_LENGTH values, the latest last
+    const auto last = static_cast<std::int32_t>(config_->derivedParams.HPI_RECORD_LENGTH) - 1 - monthsBack;
+    const auto at = [this](std::int32_t i) { return hpiRecord_.at(static_cast<std::size_t>(i)); };
+    return at(last) + at(last - 1) + at(last - 2);
+}
+
 double HousingMarketStats::housePriceAppreciation(std::int32_t nYears) const {
     // Geometric mean growth of the last quarter's HPI over the same quarter nYears earlier
-    const auto length = static_cast<std::int32_t>(config_->derivedParams.HPI_RECORD_LENGTH);
-    const auto at = [this](std::int32_t i) { return hpiRecord_.at(static_cast<std::size_t>(i)); };
-    const double HPI = at(length - 1) + at(length - 2) + at(length - 3);
-    const std::int32_t back = nYears * config_->constants.MONTHS_IN_YEAR;
-    const double oldHPI = at(length - back - 1) + at(length - back - 2) + at(length - back - 3);
+    const double HPI = quarterHPI(0);
+    const double oldHPI = quarterHPI(nYears * config_->constants.MONTHS_IN_YEAR);
     return std::pow(HPI / oldHPI, 1.0 / nYears) - 1.0;
 }
 
 double HousingMarketStats::getQoQHousePriceGrowth() const {
-    const auto length = static_cast<std::int32_t>(config_->derivedParams.getHPIRecordLength());
-    const auto at = [this](std::int32_t i) { return hpiRecord_.at(static_cast<std::size_t>(i)); };
-    const double HPI = at(length - 1) + at(length - 2) + at(length - 3);
-    const double oldHPI = at(length - 4) + at(length - 5) + at(length - 6);
+    const double HPI = quarterHPI(0);
+    const double oldHPI = quarterHPI(3);
     return 100.0 * (HPI - oldHPI) / oldHPI;
 }
 

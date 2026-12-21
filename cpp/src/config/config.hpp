@@ -45,8 +45,6 @@ struct DerivedParams {
     std::int32_t N_PAYMENTS = 0;  ///< Number of monthly repayments (mortgage duration in months)
     // Construction parameters
     double UK_HOUSES_PER_HOUSEHOLD = 0.0;  ///< Target ratio of houses per household
-
-    [[nodiscard]] std::int32_t getHPIRecordLength() const noexcept { return HPI_RECORD_LENGTH; }
 };
 
 /// Config.Constants: fixed values, neither read nor derived.
@@ -247,8 +245,8 @@ struct Config {
 
     /** Derived parameters and constants **/
 
-    Constants constants;
-    DerivedParams derivedParams;
+    Constants constants;          ///< fixed values (months in a year, ...)
+    DerivedParams derivedParams;  ///< values computed from the settings above
 };
 
 }  // namespace housing::config

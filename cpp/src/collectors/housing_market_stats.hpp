@@ -31,6 +31,7 @@ namespace housing::collectors {
 
 class TransactionRecorder;
 
+/// collectors.HousingMarketStats: the sale market's statistics.
 class HousingMarketStats : public housing::HousingMarketStatsView, public housing::TransactionSink {
 public:
     /// Sale market statistics, starting from the reference prices per quality band.
@@ -59,52 +60,80 @@ public:
 
     //----- Computed at initialisation -----//
 
+    /// Reference price (or rent) of each quality band, from the input data.
     [[nodiscard]] const std::vector<double>& getReferencePricePerQuality() const noexcept { return referencePricePerQuality_; }
+    /// Reference price (or rent) of one quality band.
     [[nodiscard]] double getReferencePriceForQuality(std::int32_t quality) const override;
 
     //----- Computed before clearing -----//
 
+    /// Number of bids this month.
     [[nodiscard]] std::int32_t getnBuyers() const noexcept { return nBuyers_; }
+    /// Bids this month from property investors who already have a home.
     [[nodiscard]] std::int32_t getnBTLBuyers() const noexcept { return nBTLBuyers_; }
+    /// Number of offers on the market this month.
     [[nodiscard]] std::int32_t getnSellers() const noexcept { return nSellers_; }
+    /// Offers first listed this month.
     [[nodiscard]] std::int32_t getnNewSellers() const noexcept { return nNewSellers_; }
+    /// Offers whose owner is a property investor.
     [[nodiscard]] std::int32_t getnBTLSellers() const noexcept { return nBTLSellers_; }
+    /// New-build offers (owned by the construction sector) still unsold after clearing.
     [[nodiscard]] std::int32_t getnUnsoldNewBuild() const noexcept { return nUnsoldNewBuild_; }
-    [[nodiscard]] const std::vector<double>& getOfferPrices() const noexcept { return offerPrices_; }
-    [[nodiscard]] const std::vector<double>& getBidPrices() const noexcept { return bidPrices_; }
 
     //----- Computed after clearing -----//
 
+    /// Sales (or lettings) this month.
     [[nodiscard]] std::int32_t getnSales() const;
+    /// Sales in each of the last ROLLING_WINDOW_SIZE_FOR_CORE_INDICATORS months, indexed by month
+    /// modulo the window (for the core indicators).
     [[nodiscard]] const std::vector<std::int32_t>& getnSalesArray() const noexcept { return nSalesArray_; }
+    /// Sales this month financed by a first-time buyer mortgage.
     [[nodiscard]] std::int32_t getnFTBSales() const noexcept { return nFTBSales_; }
+    /// Sales this month financed by a buy-to-let mortgage.
     [[nodiscard]] std::int32_t getnBTLSales() const noexcept { return nBTLSales_; }
+    /// Exponential average of months on the market before sale, per quality band.
     [[nodiscard]] const std::vector<double>& getExpAvMonthsOnMarketPerQuality() const noexcept {
         return expAvMonthsOnMarketPerQuality_;
     }
+    /// Exponential average of months on the market before sale, for one quality band.
     [[nodiscard]] double getExpAvMonthsOnMarketForQuality(std::int32_t quality) const;
+    /// Sales this month per quality band.
     [[nodiscard]] const std::vector<std::int32_t>& getnSalesPerQuality() const noexcept { return nSalesPerQuality_; }
+    /// Sales this month in one quality band.
     [[nodiscard]] std::int32_t getnSalesForQuality(std::int32_t quality) const;
+    /// Exponential average of months on the market before sale, over all sales.
     [[nodiscard]] double getExpAvMonthsOnMarket() const noexcept { return expAvMonthsOnMarket_; }
+    /// Exponential average sale price per quality band, relaxed towards HPI x reference price.
     [[nodiscard]] const std::vector<double>& getExpAvSalePricePerQuality() const noexcept { return expAvSalePricePerQuality_; }
+    /// Exponential average sale price of one quality band (what agents use as a house's value).
     [[nodiscard]] double getExpAvSalePriceForQuality(std::int32_t quality) const override;
+    /// Exponential average sale price over all sales.
     [[nodiscard]] double getExpAvSalePrice() const noexcept { return expAvSalePrice_; }
+    /// House price index: this month's sale prices over their quality bands' reference prices
+    /// (kept from last month if nothing sold).
     [[nodiscard]] double getHPI() const override { return housePriceIndex_; }
     /// The last HPI_RECORD_LENGTH values of the HPI, oldest first.
     [[nodiscard]] const std::deque<double>& getHPIRecord() const noexcept { return hpiRecord_; }
+    /// Annual house price appreciation, from the last quarter against the same quarter a year earlier.
     [[nodiscard]] double getAnnualHPA() const noexcept { return annualHousePriceAppreciation_; }
+    /// Annualised house price appreciation over HPA_YEARS_TO_CHECK years (agents' price expectations).
     [[nodiscard]] double getLongTermHPA() const override { return longTermHousePriceAppreciation_; }
 
     //----- Derived -----//
 
+    /// Mean bid price this month (0 without bids).
     [[nodiscard]] double getAvBidPrice() const;
+    /// Mean offer price this month (0 without offers).
     [[nodiscard]] double getAvOfferPrice() const;
+    /// Mean sale price this month (0 without sales).
     [[nodiscard]] double getAvSalePrice() const;
-    [[nodiscard]] std::int32_t getnSalesToFTB() const noexcept { return nFTBSales_; }
-    [[nodiscard]] std::int32_t getnSalesToBTL() const noexcept { return nBTLSales_; }
+    /// Mean months on the market of this month's sales (0 without sales).
     [[nodiscard]] double getAvMonthsOnMarket() const;
+    /// Mean sale price this month per quality band (0 for a band without sales).
     [[nodiscard]] std::vector<double> getAvSalePricePerQuality() const;
+    /// Mean sale price this month in one quality band (0 without sales).
     [[nodiscard]] double getAvSalePriceForQuality(std::int32_t quality) const;
+    /// Highest quality band whose exponential average price is at most `price`, or -1 if none is.
     [[nodiscard]] std::int32_t getMaxQualityForPrice(double price) const override;
 
 protected:
@@ -116,12 +145,18 @@ protected:
     virtual void writeTransaction(TransactionRecorder& recorder, const housing::HouseBidderRecord& purchase,
                                   const housing::HouseOfferRecord& sale, const housing::MortgageAgreement* mortgage);
 
+    /// The run's configuration.
     [[nodiscard]] const config::Config& config() const noexcept { return *config_; }
 
 private:
+    /// Annualised growth of the last quarter's HPI over the same quarter nYears earlier.
     [[nodiscard]] double housePriceAppreciation(std::int32_t nYears) const;
+    /// Sum of the HPI over the three months ending `monthsBack` months before the latest one.
+    [[nodiscard]] double quarterHPI(std::int32_t monthsBack) const;
+    /// Mean of the reference prices over the quality bands.
     [[nodiscard]] double getAvReferencePrice() const;
-    [[nodiscard]] std::size_t quality(std::int32_t q) const;
+    /// A quality band as an index into the per-quality vectors.
+    [[nodiscard]] static std::size_t quality(std::int32_t q) noexcept { return static_cast<std::size_t>(q); }
 
     const config::Config* config_;
     const std::int32_t* time_;
@@ -140,8 +175,6 @@ private:
     std::int32_t nBTLSellers_ = 0;
     double sumBidPrices_ = 0.0;
     double sumOfferPrices_ = 0.0;
-    std::vector<double> offerPrices_;
-    std::vector<double> bidPrices_;
 
     // Counters during clearing
     std::int32_t ftbSalesCount_ = 0;
@@ -179,29 +212,41 @@ private:
 /// yields per quality band, from the rents here and the sale prices of the sale market's statistics.
 class RentalMarketStats : public HousingMarketStats, public housing::RentalMarketStatsView {
 public:
+    /// Rental statistics from the reference rents; yields use the sale market's prices.
     RentalMarketStats(const config::Config& config, const data::HouseSaleMarket& referencePrices,
                       const HousingMarketStats& housingMarketStats, const std::int32_t& time);
 
     /// As HousingMarketStats::init, plus full occupancy and yields at RENT_GROSS_YIELD.
     void init() override;
+    /// As HousingMarketStats::postClearingRecord, plus occupancy and gross yields per quality band.
     void postClearingRecord(const housing::HousingMarket& market) override;
 
+    /// Exponential average rent of one quality band (RentalMarketStatsView needs it too).
     [[nodiscard]] double getExpAvSalePriceForQuality(std::int32_t quality) const override {
         return HousingMarketStats::getExpAvSalePriceForQuality(quality);
     }
+    /// Fraction of time let, per quality band: average tenancy / (tenancy + months on the market).
     [[nodiscard]] const std::vector<double>& getAvOccupancyPerQuality() const noexcept { return avOccupancyPerQuality_; }
+    /// Fraction of time let, for one quality band.
     [[nodiscard]] double getAvOccupancyForQuality(std::int32_t quality) const override;
+    /// Gross rental yield per quality band: annual rent x occupancy / sale price.
     [[nodiscard]] const std::vector<double>& getAvFlowYieldPerQuality() const noexcept { return avFlowYieldPerQuality_; }
+    /// Gross rental yield of one quality band.
     [[nodiscard]] double getAvFlowYieldForQuality(std::int32_t quality) const;
+    /// Gross rental yield averaged over this month's lettings (kept if there were none).
     [[nodiscard]] double getAvFlowYield() const noexcept { return avFlowYield_; }
+    /// Exponential average of the gross rental yield (investors' expected rental return).
     [[nodiscard]] double getExpAvFlowYield() const override { return expAvFlowYield_; }
 
 protected:
+    /// Write a letting to the recorder's rental file.
     void writeTransaction(TransactionRecorder& recorder, const housing::HouseBidderRecord& purchase,
                           const housing::HouseOfferRecord& sale, const housing::MortgageAgreement* mortgage) override;
 
 private:
+    /// Full occupancy and RENT_GROSS_YIELD everywhere, as at the start of a simulation.
     void initYields();
+
     const HousingMarketStats* housingMarketStats_;
     std::vector<double> avOccupancyPerQuality_;
     std::vector<double> avFlowYieldPerQuality_;
@@ -213,11 +258,14 @@ private:
 /// and Model.housingMarketStats, read by HouseOfferRecord).
 class MarketStatsYields : public housing::OfferYieldSource {
 public:
+    /// Read from the two statistics objects (not owned; they must outlive this).
     MarketStatsYields(const HousingMarketStats& housingMarketStats, const RentalMarketStats& rentalMarketStats) noexcept
         : housingMarketStats_(&housingMarketStats), rentalMarketStats_(&rentalMarketStats) {}
+    /// The rental market's gross yield for a quality band.
     [[nodiscard]] double getAvFlowYieldForQuality(std::int32_t quality) const override {
         return rentalMarketStats_->getAvFlowYieldForQuality(quality);
     }
+    /// The sale market's exponential average price for a quality band.
     [[nodiscard]] double getExpAvSalePriceForQuality(std::int32_t quality) const override {
         return housingMarketStats_->getExpAvSalePriceForQuality(quality);
     }

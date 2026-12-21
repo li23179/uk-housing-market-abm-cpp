@@ -23,9 +23,11 @@ public:
     virtual ~HousingMarketPort() = default;
     /// List a house; the market keeps the record and points the house at it.
     virtual HouseOfferRecord& offer(House& house, double price, bool BTLOffer) = 0;
+    /// Change a listing's price.
     virtual void updateOffer(HouseOfferRecord& offer, double newPrice) = 0;
     /// Withdraw a listing; the record is invalid afterwards.
     virtual void removeOffer(HouseOfferRecord& offer) = 0;
+    /// Bid for a house this month (BTLBid: an investor's bid for an investment property).
     virtual void bid(Household& buyer, double price, bool BTLBid, double desiredDownPayment) = 0;
 };
 
@@ -35,6 +37,7 @@ public:
 class TransactionSink {
 public:
     virtual ~TransactionSink() = default;
+    /// One completed sale or letting: the winning bid and the offer, at the final price.
     virtual void recordTransaction(const HouseBidderRecord& purchase, const HouseOfferRecord& sale) = 0;
 };
 
@@ -42,9 +45,13 @@ public:
 class HousingMarketStatsView {
 public:
     virtual ~HousingMarketStatsView() = default;
+    /// Reference price of a quality band, from the input data.
     [[nodiscard]] virtual double getReferencePriceForQuality(std::int32_t quality) const = 0;
+    /// Exponential average sale price of a quality band (agents' estimate of a house's value).
     [[nodiscard]] virtual double getExpAvSalePriceForQuality(std::int32_t quality) const = 0;
+    /// House price index.
     [[nodiscard]] virtual double getHPI() const = 0;
+    /// Annualised long-term house price appreciation (agents' price expectations).
     [[nodiscard]] virtual double getLongTermHPA() const = 0;
     /// The best quality a buyer could expect for this price, or -1 if none is affordable.
     [[nodiscard]] virtual std::int32_t getMaxQualityForPrice(double price) const = 0;
@@ -56,7 +63,9 @@ public:
     virtual ~RentalMarketStatsView() = default;
     /// Expected average monthly rent for a quality band.
     [[nodiscard]] virtual double getExpAvSalePriceForQuality(std::int32_t quality) const = 0;
+    /// Exponential average gross rental yield (investors' expected rental return).
     [[nodiscard]] virtual double getExpAvFlowYield() const = 0;
+    /// Fraction of time a house of this quality band is let.
     [[nodiscard]] virtual double getAvOccupancyForQuality(std::int32_t quality) const = 0;
 };
 
@@ -64,12 +73,19 @@ public:
 class HouseholdStatsSink {
 public:
     virtual ~HouseholdStatsSink() = default;
+    /// A home buyer's bid price: counted if at least the average price of the lowest quality band.
     virtual void countNonBTLBidsAboveExpAvSalePrice(double price) = 0;
+    /// An investor's bid price: counted in the same way.
     virtual void countBTLBidsAboveExpAvSalePrice(double price) = 0;
+    /// Add to this month's non-housing consumption (essential plus non-essential).
     virtual void addNonHousingConsumption(double amount) = 0;
+    /// Add to this month's rent paid.
     virtual void addRentalCashOutflow(double amount) = 0;
+    /// Add to this month's down payments.
     virtual void addDownpaymentCashOutflow(double amount) = 0;
+    /// Add to this month's mortgage principal repaid.
     virtual void addMortgagePrincipalPayment(double amount) = 0;
+    /// Add to this month's mortgage interest paid.
     virtual void addMortgageInterestPayment(double amount) = 0;
 };
 

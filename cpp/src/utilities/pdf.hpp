@@ -13,14 +13,13 @@
 
 #include <cstdint>
 #include <functional>
-#include <memory>
-#include <random>
 #include <vector>
 
 #include "utilities/binned_data_double.hpp"
 
 namespace housing::utilities {
 
+/// A probability density with a pre-computed inverse CDF for sampling.
 class Pdf {
 public:
     static constexpr std::int32_t kDefaultCdfSamples = 100000;  ///< DEFAULT_CDF_SAMPLES
@@ -35,7 +34,9 @@ public:
     /// From a density defined on [start, end).
     Pdf(double start, double end, std::function<double(double)> pdf, std::int32_t nSamples = kDefaultCdfSamples);
 
+    /// Lowest x with a non-zero density.
     [[nodiscard]] double getSupportLowerBound() const noexcept { return start; }
+    /// Highest x with a non-zero density.
     [[nodiscard]] double getSupportUpperBound() const noexcept { return end; }
 
     /// The probability density P(x); 0 outside [start, end).
@@ -45,14 +46,13 @@ public:
     /// 0 <= p < 1 (Java: IllegalArgumentException).
     [[nodiscard]] double inverseCumulativeProbability(double p) const;
 
-    /// A random sample: inverseCumulativeProbability of a uniform draw on [0, 1).
-    [[nodiscard]] double nextDouble(std::mt19937_64& rand) const;
-
     double start = 0.0;  ///< lowest value of x that has a non-zero probability
     double end = 0.0;    ///< highest value of x that has a non-zero probability
 
 private:
+    /// Density = bin value / first bin width, on [first edge, last edge), then initInverseCDF.
     void setPdfFromBinnedData(const BinnedDataDouble& data, std::int32_t nSamples);
+    /// Integrate the density and record the x at each of nSamples equally spaced CDF levels.
     void initInverseCDF();
 
     std::function<double(double)> pdf_;  ///< function that gives the pdf

@@ -25,6 +25,7 @@ namespace housing {
 struct Environment;
 class HouseOfferRecord;
 
+/// One household agent: its income, bank balance, home, owned houses and their payment agreements.
 class Household : public IHouseOwner {
 public:
     /// Houses owned or rented, with their payment agreements, in house id order (Java's TreeMap).
@@ -34,6 +35,7 @@ public:
     /// income percentile and behaviour from the run's generator.
     Household(Environment& env, std::int32_t id, double age);
 
+    /// Not copyable: houses, markets and tenancies point at the household.
     Household(const Household&) = delete;
     Household& operator=(const Household&) = delete;
 
@@ -49,7 +51,9 @@ public:
     [[nodiscard]] double getMonthlyNetTotalIncome() const;
     /// Monthly gross employment income less its income tax and national insurance (no rental income).
     [[nodiscard]] double getMonthlyNetEmploymentIncome() const;
+    /// Annual gross income: employment plus rental income, times 12.
     [[nodiscard]] double getAnnualGrossTotalIncome() const;
+    /// Monthly gross income: employment plus rental income.
     [[nodiscard]] double getMonthlyGrossTotalIncome() const;
     /// This month's rent from all houses let.
     [[nodiscard]] double getMonthlyGrossRentalIncome() const;
@@ -80,23 +84,36 @@ public:
 
     //----- State -----//
 
+    /// Id, unique within a run (the first household is 1).
     [[nodiscard]] std::int32_t getId() const noexcept { return id_; }
+    /// Age of the household representative person, in years.
     [[nodiscard]] double getAge() const noexcept { return age_; }
+    /// Add one month to the age.
     void ageOneMonth();
+    /// Lives in a house it owns.
     [[nodiscard]] bool isHomeowner() const noexcept;
+    /// Lives in a house someone else owns.
     [[nodiscard]] bool isRenting() const noexcept;
+    /// Has no home (the model's "social housing": new households start here).
     [[nodiscard]] bool isInSocialHousing() const noexcept { return home_ == nullptr; }
+    /// Has never owned a home.
     [[nodiscard]] bool isFirstTimeBuyer() const noexcept { return isFirstTimeBuyer_; }
+    /// Ran out of money this month (and was given a balance of 1).
     [[nodiscard]] bool isBankrupt() const noexcept { return isBankrupt_; }
+    /// Liquid wealth.
     [[nodiscard]] double getBankBalance() const noexcept { return bankBalance_; }
+    /// The house lived in, owned or rented, or null.
     [[nodiscard]] House* getHome() const noexcept { return home_; }
+    /// Every house with a payment agreement: owned (mortgage), rented (tenancy), or sold with debt left.
     [[nodiscard]] const HousePayments& getHousePayments() const noexcept { return housePayments_; }
+    /// Annual gross employment income, from the income percentile and age.
     [[nodiscard]] double getAnnualGrossEmploymentIncome() const noexcept { return annualGrossEmploymentIncome_; }
+    /// Monthly gross employment income.
     [[nodiscard]] double getMonthlyGrossEmploymentIncome() const noexcept { return monthlyGrossEmploymentIncome_; }
+    /// Position in the income distribution of its age, fixed for life.
     [[nodiscard]] double getIncomePercentile() const noexcept { return incomePercentile_; }
+    /// The household's behavioural rules and fixed traits (investor type, propensity to save).
     [[nodiscard]] const HouseholdBehaviour& behaviour() const noexcept { return behaviour_; }
-    /// Houses this household has on the sale market.
-    [[nodiscard]] std::int32_t nPropertiesForSale() const;
     /// Houses owned (a homeowner's home included; renters and the homeless own none).
     [[nodiscard]] std::int32_t getNProperties() const;
     /// Home value at the average price of its quality, less its mortgage (0 if not a homeowner).
@@ -106,12 +123,15 @@ public:
     /// The mortgage on a house this household owns (an inherited house has a zero one); throws
     /// std::logic_error if there is none, which would be a bug.
     [[nodiscard]] MortgageAgreement& mortgageOn(const House& house) const;
-    /// The monthly payment on a house, or 0.
-    [[nodiscard]] double monthlyPaymentOn(const House& house) const;
+    /// This month's saving rate: (disposable income - consumption) / gross total income.
     [[nodiscard]] double getSavingRate() const noexcept { return savingRate_; }
+    /// This month's non-essential consumption.
     [[nodiscard]] double getDesiredConsumption() const noexcept { return desiredConsumption_; }
+    /// Non-essential plus essential consumption, as the micro-data files record it.
     [[nodiscard]] double getRecordedNonHousingConsumption() const;
+    /// The price it would like to pay for a home, from its income (updated each month).
     [[nodiscard]] double getDesiredPurchasePrice() const noexcept { return desiredPurchasePrice_; }
+    /// The loan-to-income limit the bank gave its last approval in principle (-1 before any).
     [[nodiscard]] double getPersistentLTILimit() const noexcept { return persistentLTILimit_; }
     /// What the bank sees when this household applies for a mortgage.
     [[nodiscard]] Borrower borrower() const;
@@ -123,18 +143,34 @@ private:
     /// Lets tests set up a household's state directly (defined only in the tests).
     friend struct HouseholdTestAccess;
 
+    /// Report this month's rent, mortgage interest and principal to the household statistics,
+    /// before the payments are made.
     void recordHousingCashFlows() const;
+    /// Net income less essential consumption and this month's housing payments, which it makes.
     double getMonthlyDisposableIncome();
+    /// The fixed essential consumption: a fraction of the government's income support.
     [[nodiscard]] double getMonthlyEssentialConsumption() const;
+    /// Annual mortgage payments on let houses whose tenant pays rent (deductible from income tax).
     [[nodiscard]] double getAnnualFinanceCosts() const;
+    /// Each month, for an owned house: cut its sale price or withdraw it, or decide to sell it;
+    /// and rethink its rent if it is on the rental market.
     void manageHouse(House& house);
+    /// Offer a house at its initial sale price (at least the mortgage still owed on it).
     void putHouseForSale(House& house);
+    /// Leave a rented home and tell the landlord.
     void endTenancy();
+    /// The landlord sold the rented home: leave it.
     void getEvicted();
+    /// Bid on the sale market (and count the approval in principle), or on the rental market,
+    /// as decideRentOrPurchase says.
     void bidForAHome();
+    /// Whether to sell an owned house this month (different rules for the home and investments).
     [[nodiscard]] bool decideToSellHouse(const House& house) const;
+    /// As landlord, keep a tenancy and become its landlord.
     void putRentalContract(House& house, const std::shared_ptr<RentalAgreement>& rentalAgreement);
+    /// As landlord, forget a tenancy (the tenant left or was evicted).
     void removeRentalContract(House& house);
+    /// Sum the rents of all tenancies, when one has changed since the last sum.
     void recalculateMonthlyGrossRentalIncome() const;
 
     Environment* env_;

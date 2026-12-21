@@ -44,12 +44,13 @@ namespace housing::model {
 
 /// Input data read from the config's files, once for all runs. Read-only during runs.
 struct ModelData {
+    /// Read every input file the config names.
     explicit ModelData(const config::Config& config);
 
-    data::Government government;
-    data::HouseSaleMarket referencePrices;
-    data::Demographics demographics;
-    AgentData agents;
+    data::Government government;          ///< tax and national insurance bands
+    data::HouseSaleMarket referencePrices;  ///< reference prices and rents per quality band
+    data::Demographics demographics;      ///< age distribution and expected households per age band
+    AgentData agents;                     ///< distributions the households draw from
 };
 
 /// The seed of run nRun (counted from 1), as Java's Model.simulationSeed: SEED, SEED + 1, ...
@@ -62,9 +63,11 @@ struct ModelData {
 /// them. Agents hold references into it, so it is neither copied nor moved.
 class Simulation {
 public:
+    /// Build run nRun's world with its generator seeded by `seed`, and open its own output files.
     Simulation(const config::Config& config, const ModelData& data, const std::string& outputFolder, std::int32_t nRun,
                std::int64_t seed);
 
+    /// Not copyable: agents hold references into the world.
     Simulation(const Simulation&) = delete;
     Simulation& operator=(const Simulation&) = delete;
 
@@ -77,18 +80,32 @@ public:
     /// Close the run's own output files.
     void finishRun();
 
+    // Read-only views of the world, for tests and the recorder.
+
+    /// The current month.
     [[nodiscard]] std::int32_t time() const noexcept { return time_; }
+    /// The households alive.
     [[nodiscard]] const Population& households() const noexcept { return households_; }
+    /// The construction sector (owns the housing stock).
     [[nodiscard]] const Construction& construction() const noexcept { return construction_; }
+    /// Sale market statistics.
     [[nodiscard]] const collectors::HousingMarketStats& housingMarketStats() const noexcept { return saleStats_; }
+    /// Rental market statistics.
     [[nodiscard]] const collectors::RentalMarketStats& rentalMarketStats() const noexcept { return rentalStats_; }
+    /// Household statistics.
     [[nodiscard]] const collectors::HouseholdStats& householdStats() const noexcept { return householdStats_; }
+    /// Credit statistics.
     [[nodiscard]] const collectors::CreditSupply& creditSupply() const noexcept { return creditSupply_; }
+    /// The bank.
     [[nodiscard]] const Bank& bank() const noexcept { return bank_; }
+    /// The sale market.
     [[nodiscard]] const HouseSaleMarket& saleMarket() const noexcept { return saleMarket_; }
+    /// The rental market.
     [[nodiscard]] const HouseRentalMarket& rentalMarket() const noexcept { return rentalMarket_; }
 
 private:
+    /// Clear one market: record bids and offers, clear, write the bid-up counts (if recorded),
+    /// then record the results.
     void clear(HousingMarket& market, collectors::HousingMarketStats& stats);
 
     // Declaration order is construction order: each member is built from those above it.

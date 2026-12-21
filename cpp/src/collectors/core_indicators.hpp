@@ -23,8 +23,10 @@ class CreditSupply;
 class HouseholdStats;
 class HousingMarketStats;
 
+/// collectors.CoreIndicators: the core indicators, read from the other collectors when asked.
 class CoreIndicators {
 public:
+    /// Reads from the given collectors and bank (not owned).
     CoreIndicators(const config::Config& config, const CreditSupply& creditSupply, const HouseholdStats& householdStats,
                    const HousingMarketStats& housingMarketStats, const housing::Bank& bank);
 
@@ -44,9 +46,11 @@ public:
     [[nodiscard]] std::int32_t getMortgageApprovals() const;
     /// 5.a Sales per month, scaled to the UK.
     [[nodiscard]] std::int32_t getHousingTransactions() const;
-    /// 5.b-d New mortgages per month to first-time buyers, investors and home movers, scaled to the UK.
+    /// 5.b New mortgages per month to first-time buyers, scaled to the UK.
     [[nodiscard]] std::int32_t getAdvancesToFTB() const;
+    /// 5.c New buy-to-let mortgages per month, scaled to the UK.
     [[nodiscard]] std::int32_t getAdvancesToBTL() const;
+    /// 5.d New mortgages per month to home movers (all less the two above), scaled to the UK.
     [[nodiscard]] std::int32_t getAdvancesToHM() const;
     /// 6 Quarter on quarter HPI growth (percent).
     [[nodiscard]] double getHousePriceGrowth() const;
@@ -58,6 +62,7 @@ public:
     [[nodiscard]] double getInterestRateSpread() const;
 
 private:
+    /// Net total income of all households (the four groups of HouseholdStats, in Java's order).
     [[nodiscard]] double totalAnnualisedNetIncome() const;
     /// A monthly mean of new mortgages or sales scaled from the model's households to the UK's.
     [[nodiscard]] std::int32_t scaledToUK(const std::vector<std::int32_t>& monthly) const;

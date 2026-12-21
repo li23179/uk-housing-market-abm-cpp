@@ -11,8 +11,10 @@
 
 namespace housing {
 
+/// housing.Government: computes tax and national insurance from the bands in the data.
 class Government {
 public:
+    /// Uses the personal allowance settings of the config and the bands of `data` (not owned).
     Government(const config::Config& config, const data::Government& data);
 
     /// Annual income tax due on a gross annual income. The personal allowance shrinks by £1 for

@@ -4,11 +4,11 @@
 #include <stdexcept>
 #include <utility>
 
-#include "utilities/uniform.hpp"
 
 namespace housing::utilities {
 namespace {
 
+/// Index of the first bin with a non-zero value, or -1.
 std::int32_t findFirstNonZeroBin(const BinnedDataDouble& data) {
     for (std::int32_t i = 0; i < data.size(); ++i) {
         if (data.get(i) != 0.0) return i;
@@ -16,6 +16,7 @@ std::int32_t findFirstNonZeroBin(const BinnedDataDouble& data) {
     return -1;
 }
 
+/// Index of the last bin with a non-zero value, or -1.
 std::int32_t findLastNonZeroBin(const BinnedDataDouble& data) {
     for (std::int32_t i = data.size() - 1; i >= 0; --i) {
         if (data.get(i) != 0.0) return i;
@@ -62,10 +63,6 @@ double Pdf::inverseCumulativeProbability(double p) const {
     const double remainder = p * (nSamples_ - 1) - i;
     return (1.0 - remainder) * inverseCDF_.at(static_cast<std::size_t>(i)) +
            remainder * inverseCDF_.at(static_cast<std::size_t>(i) + 1);
-}
-
-double Pdf::nextDouble(std::mt19937_64& rand) const {
-    return inverseCumulativeProbability(uniform01(rand));
 }
 
 void Pdf::initInverseCDF() {

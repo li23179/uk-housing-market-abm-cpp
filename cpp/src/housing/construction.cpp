@@ -16,7 +16,6 @@ Construction::Construction(Environment& env, Population& households) : env_(&env
 
 void Construction::init() {
     houses_.clear();
-    onMarket_.clear();
     housingStock_ = 0;
     nNewBuild_ = 0;
 }
@@ -24,10 +23,8 @@ void Construction::init() {
 void Construction::step() {
     const config::Config& c = env_->config;
     nNewBuild_ = 0;
-    // Cut the price of houses still unsold from earlier months
-    for (House* house : onMarket_) {
-        env_->saleMarket.updateOffer(*house->getSaleRecord(), house->getSaleRecord()->getPrice() * 0.95);
-    }
+    // Java first cuts the price of the sector's own unsold offers by 5%; it never has any, as every
+    // new house goes straight to a household, so that loop is not ported
     // Target stock: houses per household times the population, up to the target population
     const auto population = static_cast<std::int32_t>(households_->size());
     const std::int32_t targetStock =
@@ -47,8 +44,8 @@ void Construction::step() {
     }
 }
 
-void Construction::completeHouseSale(HouseOfferRecord& sale) {
-    onMarket_.erase(std::remove(onMarket_.begin(), onMarket_.end(), &sale.getHouse()), onMarket_.end());
+void Construction::completeHouseSale(HouseOfferRecord& /*sale*/) {
+    std::cout << "Strange: the construction sector is selling a house!\n";
 }
 
 void Construction::endOfLettingAgreement(House& /*house*/, PaymentAgreement& /*contract*/) {

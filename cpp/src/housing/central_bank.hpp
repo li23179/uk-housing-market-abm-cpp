@@ -14,11 +14,14 @@ class CoreIndicators;
 
 namespace housing {
 
+/// The central bank: base rate and macroprudential limits.
 class CentralBank {
 public:
+    /// Policy limits from the config's CENTRAL_BANK_* settings.
     explicit CentralBank(const config::Config& config) : config_(&config) { init(); }
 
-    /// Set the initial policy from the config (a new object starts there; call init() only to restart a simulation on the same object).
+    /// Set the initial policy from the config (a new object starts there; call init() only to
+    /// restart a simulation on the same object).
     void init();
 
     /// The central bank's policy, run monthly after the markets clear: the place to change the
@@ -26,10 +29,15 @@ public:
     /// house price growth is high). Empty, as in Java, so the limits stay at their config values.
     void step(const collectors::CoreIndicators& /*coreIndicators*/) {}
 
+    /// Loan-to-value limit for first-time buyers.
     [[nodiscard]] double getFirstTimeBuyerHardMaxLTV() const noexcept { return firstTimeBuyerHardMaxLTV_; }
+    /// Loan-to-value limit for home movers.
     [[nodiscard]] double getHomeMoverHardMaxLTV() const noexcept { return homeMoverHardMaxLTV_; }
+    /// Loan-to-value limit for buy-to-let.
     [[nodiscard]] double getBuyToLetHardMaxLTV() const noexcept { return buyToLetHardMaxLTV_; }
+    /// Soft loan-to-income limit for first-time buyers (only a fraction of mortgages may exceed it).
     [[nodiscard]] double getFirstTimeBuyerSoftMaxLTI() const noexcept { return firstTimeBuyerSoftMaxLTI_; }
+    /// Soft loan-to-income limit for home movers.
     [[nodiscard]] double getHomeMoverSoftMaxLTI() const noexcept { return homeMoverSoftMaxLTI_; }
     /// The largest fraction of first-time buyer mortgages allowed over their soft LTI limit.
     [[nodiscard]] double getFirstTimeBuyerMaxFracOverSoftMaxLTI() const noexcept {
@@ -37,9 +45,13 @@ public:
     }
     /// The largest fraction of home mover mortgages allowed over their soft LTI limit.
     [[nodiscard]] double getHomeMoverMaxFracOverSoftMaxLTI() const noexcept { return homeMoverMaxFracOverSoftMaxLTI_; }
+    /// Months over which the fraction over the soft LTI limit is measured.
     [[nodiscard]] std::int32_t getMonthsToCheckLTI() const noexcept { return monthsToCheckLTI_; }
+    /// Affordability limit: the largest monthly mortgage payment as a fraction of gross income.
     [[nodiscard]] double getHardMaxAffordability() const noexcept { return hardMaxAffordability_; }
+    /// Interest cover limit: the smallest expected rent over the buy-to-let mortgage payment.
     [[nodiscard]] double getHardMinICR() const noexcept { return hardMinICR_; }
+    /// Annual base interest rate.
     [[nodiscard]] double getBaseRate() const noexcept { return baseRate_; }
 
 private:

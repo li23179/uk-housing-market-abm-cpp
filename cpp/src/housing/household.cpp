@@ -414,11 +414,6 @@ bool Household::isHomeowner() const noexcept { return home_ != nullptr && home_-
 
 bool Household::isRenting() const noexcept { return home_ != nullptr && home_->owner != this; }
 
-std::int32_t Household::nPropertiesForSale() const {
-    return static_cast<std::int32_t>(std::count_if(housePayments_.begin(), housePayments_.end(),
-                                                   [](const auto& entry) { return entry.first->isOnMarket(); }));
-}
-
 std::int32_t Household::getNProperties() const {
     return static_cast<std::int32_t>(
         std::count_if(housePayments_.begin(), housePayments_.end(), [this](const auto& entry) {
@@ -441,11 +436,6 @@ MortgageAgreement& Household::mortgageOn(const House& house) const {
     MortgageAgreement* mortgage = mortgageFor(house);
     if (mortgage == nullptr) throw std::logic_error("Household: an owned house without a mortgage agreement");
     return *mortgage;
-}
-
-double Household::monthlyPaymentOn(const House& house) const {
-    const auto it = housePayments_.find(const_cast<House*>(&house));
-    return it == housePayments_.end() ? 0.0 : it->second->monthlyPayment;
 }
 
 double Household::getRecordedNonHousingConsumption() const {

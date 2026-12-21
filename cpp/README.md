@@ -1,8 +1,9 @@
 # C++ port of the housing model
 
 A C++20 port of the Java model in [`src/main/java`](../src/main/java). It aims for the same model
-behaviour as Java, checked statistically, not for the same numbers bit for bit. How it is
-verified is in [VERIFICATION.md](VERIFICATION.md).
+behaviour as Java, checked statistically, not for the same numbers bit for bit. How the code
+works and how it passes each verification gate is summarised in [ARCHITECTURE.md](ARCHITECTURE.md);
+the full method and results are in [VERIFICATION.md](VERIFICATION.md).
 
 **Status:** phases 1 to 7 are ported: the executable runs whole simulations with the same options
 and output files as the Java model. Compared with Java over 200 runs per side, 122 of 122 output

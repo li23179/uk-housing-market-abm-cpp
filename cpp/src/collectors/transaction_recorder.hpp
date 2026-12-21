@@ -27,6 +27,7 @@ class MortgageAgreement;
 
 namespace housing::collectors {
 
+/// collectors.TransactionRecorder: per-run files of sales, lettings and bid-up counts.
 class TransactionRecorder {
 public:
     /// outputFolder is the prefix of every file name, as in Java (so it ends with a separator).
@@ -51,6 +52,7 @@ public:
     void finishRun();
 
 private:
+    /// recordTransactions is set and the month is at least TIME_TO_START_RECORDING_TRANSACTIONS.
     [[nodiscard]] bool recordingTransactions() const;
 
     const config::Config* config_;

@@ -249,8 +249,7 @@ Differences from Java to handle when porting:
 - `std::geometric_distribution` needs 0 < p < 1, but Java's market clearing uses p = 1 whenever
   an offer has fewer than 100 bids. The draw is then always 0: handle p = 1 before sampling.
 - `std::uniform_real_distribution(0, 1)` can return exactly 1.0 on some standard libraries (LWG
-  issue 2524). Redraw where [0, 1) matters: `utilities::uniform01` does, and every agent and
-  `Pdf::nextDouble` use it.
+  issue 2524). Redraw where [0, 1) matters: `utilities::uniform01` does, and every agent uses it.
 - `boost::math::quantile` throws `std::overflow_error` for p = 1, where commons-math returns
   +infinity. The model never asks for p = 1, so a throw there is a real bug.
 

@@ -87,6 +87,8 @@ BinnedDataDouble transformAgeDistributionToMonthly(const BinnedDataDouble& ageDi
     return monthly;
 }
 
+/// Expected households per monthly age band: target population x density x bin width, rounded;
+/// plus a last band, past the data, that expects none (its households all die).
 std::vector<std::int32_t> computeExpectedHouseholdsPerAgeBand(const BinnedDataDouble& ageDistribution,
                                                               std::int32_t targetPopulation) {
     std::vector<std::int32_t> expected(static_cast<std::size_t>(ageDistribution.size()) + 1, 0);

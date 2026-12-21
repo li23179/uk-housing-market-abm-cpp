@@ -50,11 +50,13 @@ public:
 /// on the run's generator (Java: commons-math's GeometricDistribution and prng.nextInt).
 class RandomClearingDraws final : public ClearingDraws {
 public:
+    /// Draws from the run's generator (not owned).
     explicit RandomClearingDraws(std::mt19937_64& rng) noexcept : rng_(&rng) {}
     /// 0 without drawing when pSuccessfulBid is 1 (std::geometric_distribution needs p < 1).
     /// For the smallest p the market uses (Float.MIN_VALUE, when the probability underflows) the
     /// mean is about 7e44: the count saturates at INT32_MAX, as Java's (int) cast does.
     [[nodiscard]] std::int32_t nBidUps(double pSuccessfulBid) override;
+    /// A uniform index in [0, n).
     [[nodiscard]] std::int32_t winningBid(std::int32_t n) override;
 
 private:
@@ -73,8 +75,10 @@ public:
     /// expected yield; transactions receives every completed transaction.
     HousingMarket(const config::Config& config, RecordIdPool& recordIds, const OfferYieldSource& yields,
                   const std::int32_t& time, ClearingDraws& draws, TransactionSink& transactions);
+    /// Deletes the offers still on the market (their houses must not be used afterwards).
     ~HousingMarket() override;
 
+    /// Not copyable: houses point at the market's records.
     HousingMarket(const HousingMarket&) = delete;
     HousingMarket& operator=(const HousingMarket&) = delete;
 
@@ -95,6 +99,7 @@ public:
     [[nodiscard]] const std::vector<HouseBidderRecord*>& getBids() const noexcept { return bids_; }
     /// The offers on the market, cheapest first.
     [[nodiscard]] const OfferQueue& getOffersPQ() const noexcept { return offersPQ_; }
+    /// Number of offers on the market.
     [[nodiscard]] std::int32_t getnHousesOnMarket() const noexcept { return offersPQ_.size(); }
     /// How many transactions of the last clearMarket had 0, 1, ... 20 or more bid-ups (Java writes
     /// this to the transaction recorder when recordNBidUpFrequency is set; here collectors read it).
@@ -112,16 +117,24 @@ protected:
     /// Queues a market keeps besides the price-quality queue: add an offer, take it out, and sort
     /// their priorities before clearing.
     virtual void addToOtherQueues(HouseOfferRecord& /*offer*/) {}
+    /// See addToOtherQueues.
     virtual void removeFromOtherQueues(HouseOfferRecord& /*offer*/) {}
+    /// See addToOtherQueues.
     virtual void sortOtherQueues() {}
 
+    /// Where completed transactions are reported.
     [[nodiscard]] TransactionSink& transactions() const noexcept { return *transactions_; }
 
 private:
+    /// Clearing step 1: match every remaining bid with its best affordable offer (not its own house).
     void matchBidsWithOffers();
+    /// Clearing step 2: sell every offer with matches. Several bids: bid the price up by a random
+    /// number of BIDUP steps, then a random bid at or above it wins (or the highest bid, at its own
+    /// price). Losing bids go back for the next round.
     void clearMatches();
     /// Take a sold offer out of every queue (the price-quality queue through the clearing's iterator).
     void removeOfferFromQueues(OfferQueue::Iter& record, HouseOfferRecord& offer);
+    /// Count a transaction's bid-ups in nBidUpFrequency (the last bin takes 20 or more).
     void addNBidUps(std::int32_t nBidUps);
 
     const config::Config* config_;
@@ -145,10 +158,12 @@ private:
 /// buy-to-let bids look for the highest yield they can afford.
 class HouseSaleMarket : public HousingMarket {
 public:
+    /// Offers by price, then yield.
     using YieldQueue = utilities::PriorityQueue2D<HousingMarketRecord*, HousingMarketRecord::PYComparator>;
 
     using HousingMarket::HousingMarket;
 
+    /// The offers by price and yield, cheapest first.
     [[nodiscard]] const YieldQueue& getOffersPY() const noexcept { return offersPY_; }
 
 protected:
@@ -157,9 +172,13 @@ protected:
     void completeTransaction(HouseBidderRecord& purchase, HouseOfferRecord& sale) override;
     /// Buy-to-let bids get the highest yield they can afford, other bids the highest quality.
     [[nodiscard]] HouseOfferRecord* getBestOffer(HouseBidderRecord& bid) override;
+    /// Set or clear the house's sale record.
     void linkHouse(House& house, HouseOfferRecord* record) override;
+    /// Also add the offer to the price-yield queue.
     void addToOtherQueues(HouseOfferRecord& offer) override;
+    /// Also take the offer out of the price-yield queue.
     void removeFromOtherQueues(HouseOfferRecord& offer) override;
+    /// Sort the price-yield queue before clearing.
     void sortOtherQueues() override;
 
 private:
@@ -178,6 +197,7 @@ protected:
     /// The tenant moves in on a new rental agreement, the landlord keeps it, and the statistics
     /// record the letting.
     void completeTransaction(HouseBidderRecord& purchase, HouseOfferRecord& sale) override;
+    /// Set or clear the house's rental record.
     void linkHouse(House& house, HouseOfferRecord* record) override;
 };
 

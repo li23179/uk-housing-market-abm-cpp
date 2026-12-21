@@ -15,6 +15,7 @@ namespace {
 /// The format's whitespace: space, tab and form feed (line ends are handled separately).
 constexpr bool isBlank(char c) noexcept { return c == ' ' || c == '\t' || c == '\f'; }
 
+/// The index of the first non-blank character at or after i (s.size() if none).
 std::size_t skipBlanks(std::string_view s, std::size_t i) noexcept {
     while (i < s.size() && isBlank(s[i])) ++i;
     return i;
@@ -41,6 +42,7 @@ bool continuesOnNextLine(std::string_view line) noexcept {
     return backslashes % 2 == 1;
 }
 
+/// Append a code point below 0x10000 (all a \uXXXX escape can give) as UTF-8.
 void appendUtf8(std::string& out, std::uint32_t codePoint) {
     if (codePoint < 0x80) {
         out.push_back(static_cast<char>(codePoint));
@@ -54,6 +56,7 @@ void appendUtf8(std::string& out, std::uint32_t codePoint) {
     }
 }
 
+/// The value of a hexadecimal digit; throws std::invalid_argument for anything else.
 std::uint32_t hexDigit(char c) {
     if (c >= '0' && c <= '9') return static_cast<std::uint32_t>(c - '0');
     if (c >= 'a' && c <= 'f') return static_cast<std::uint32_t>(10 + c - 'a');
@@ -61,6 +64,8 @@ std::uint32_t hexDigit(char c) {
     throw std::invalid_argument("malformed \\uXXXX escape in properties file");
 }
 
+/// Undo the format's escapes: \t \n \r \f, \uXXXX, and a backslash before any other
+/// character stands for that character.
 std::string unescape(std::string_view raw) {
     std::string out;
     out.reserve(raw.size());
