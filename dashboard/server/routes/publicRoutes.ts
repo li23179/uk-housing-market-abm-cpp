@@ -33,6 +33,8 @@ export function registerPublicRoutes(app: express.Express, context: RouteContext
         diagnostics: deps.runtimePaths ?? null
       },
       modelArtifact: deps.modelArtifact,
+      modelBackend: context.launcher?.mode === 'cpp' ? 'cpp' : 'java',
+      cppModel: deps.cppModel ?? null,
       modelRunsConfigured: policy.modelRunsConfigured,
       modelRunsEnabled: policy.modelRunsEnabled,
       modelRunsDisabledReason: policy.modelRunsDisabledReason,

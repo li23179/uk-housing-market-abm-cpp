@@ -730,10 +730,11 @@ export interface SensitivityExperimentMetadata extends SensitivityExperimentSumm
   sampledPoints: SensitivitySamplePoint[];
   collapsedSlots: Record<SensitivitySampleSlot, string>;
   runCommand: {
-    mode?: 'maven' | 'packaged';
+    mode?: 'maven' | 'packaged' | 'cpp';
     mavenBin?: string;
     javaExe?: string;
     modelJar?: string;
+    cppModelBin?: string;
     commandTemplate: string;
   };
 }

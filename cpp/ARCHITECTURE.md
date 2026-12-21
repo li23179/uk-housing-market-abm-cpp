@@ -241,6 +241,17 @@ instead of levels. Four experiments on v4.26 (first-time-buyer LTV limit 0.75, L
 of 60 EQUIVALENT and no effect of opposite sign
 (`scripts/python/cpp_port/relational_alignment.py`).
 
+### Phase 8: the dashboard on the C++ model
+
+The dashboard starts model runs through a `ModelLauncher` (`dashboard/server/lib/modelLauncher.ts`).
+Because the C++ executable takes the same arguments and writes the same files as the Java model,
+the switch is one more launcher: `createCppModelLauncher` builds the release preset with CMake on
+its first run (as the Maven launcher compiles Java) and runs the binary with the Java arguments.
+`DASHBOARD_MODEL_BACKEND=cpp` selects it for local manual and sensitivity runs; Java stays the
+default. The gate compares the numbers the dashboard shows, computed by its own code, on the
+Level 3 runs: 432 KPIs per version, all EQUIVALENT for v4.26, v0 and v4.0, with CVs compared on
+a log scale (`scripts/python/cpp_port/dashboard_kpi_equivalence.py`; VERIFICATION.md, Phase 8).
+
 ## 5. Status
 
 | Phase | Gate | Status |
@@ -252,7 +263,7 @@ of 60 EQUIVALENT and no effect of opposite sign
 | 5 Markets | Level 1 | passed |
 | 6 Collectors and output | Level 1, files byte for byte | passed |
 | 7 Main loop | Level 3, Level 4, Level 5 | passed |
-| 8 Backend switch | dashboard and scripts on the C++ model | to do |
+| 8 Backend switch | dashboard (local mode) on the C++ model; its KPIs EQUIVALENT | passed |
 | 9 Parallel seeds | Level 4 with 1, 2 and N threads; TSan clean | to do |
 | 10 Optimisation | Levels 3 and 5 again after each optimisation | to do |
 

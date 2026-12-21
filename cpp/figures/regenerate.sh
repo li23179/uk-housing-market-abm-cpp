@@ -53,6 +53,28 @@ compare python3 -m scripts.python.cpp_port.relational_alignment compare "$RUNS/l
     --json "$out/result.json" --per-seed-csv "$out/per-seed.csv" > "$out/result.txt"
 $PY -m scripts.python.cpp_port.plot_relational "$out/result.json" --out-dir "$out" --title "v4.26"
 
+# Phase 8: the dashboard's KPIs on the Level 3 runs (v0 with 200 more seeds per side). linear-cv/ is
+# the first run of the gate, before CVs were compared on a log scale (VERIFICATION.md, phase 8).
+# The per-run KPIs (12 MB) are not kept: --per-run-csv recomputes them from the runs in a minute.
+dashboard_kpis() {  # dashboard_kpis <version> <title> [extra options...]
+    local version=$1 title=$2 out=$FIG/dashboard-kpis/$1
+    shift 2
+    mkdir -p "$out/linear-cv"
+    local sides=("$RUNS/level3/$version/java" "$RUNS/level3/$version/cpp")
+    compare python3 -m scripts.python.cpp_port.dashboard_kpi_equivalence "${sides[@]}" --cv-scale linear \
+        --json "$out/linear-cv/result.json" > "$out/linear-cv/result.txt"
+    $PY -m scripts.python.cpp_port.plot_kpi_equivalence "$out/linear-cv/result.json" \
+        --out "$out/linear-cv/equivalence.png" --title "$version, first run (linear CVs)"
+    compare python3 -m scripts.python.cpp_port.dashboard_kpi_equivalence "${sides[@]}" "$@" \
+        --json "$out/result.json" > "$out/result.txt"
+    $PY -m scripts.python.cpp_port.plot_kpi_equivalence "$out/result.json" --out "$out/equivalence.png" \
+        --title "$title"
+}
+dashboard_kpis v4.26 "v4.26"
+dashboard_kpis v4.0 "v4.0"
+dashboard_kpis v0 "v0, Java seeds 1-400 and C++ seeds 1001-1400" \
+    --add-reference "$RUNS/dashboard-kpis/v0/java" --add-candidate "$RUNS/dashboard-kpis/v0/cpp"
+
 # Run time and memory against population.
 $PY -m scripts.python.cpp_port.benchmark_population plot --out "$FIG/benchmark" > "$FIG/benchmark/summary.txt"
 

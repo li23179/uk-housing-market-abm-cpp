@@ -56,6 +56,7 @@ export interface RunManifestLauncher {
   mavenBin?: string;
   javaExe?: string;
   modelJar?: string;
+  cppModelBin?: string;
 }
 
 export interface ManualRunManifest {
@@ -260,7 +261,8 @@ function buildLauncher(launcher: ModelLauncher): RunManifestLauncher {
     commandTemplate: launcher.metadata.commandTemplate,
     ...(launcher.metadata.mavenBin ? { mavenBin: launcher.metadata.mavenBin } : {}),
     ...(launcher.metadata.javaExe ? { javaExe: launcher.metadata.javaExe } : {}),
-    ...(launcher.metadata.modelJar ? { modelJar: launcher.metadata.modelJar } : {})
+    ...(launcher.metadata.modelJar ? { modelJar: launcher.metadata.modelJar } : {}),
+    ...(launcher.metadata.cppModelBin ? { cppModelBin: launcher.metadata.cppModelBin } : {})
   };
 }
 
@@ -269,6 +271,16 @@ function firstVersionLine(versionOutput: string): string | null {
 }
 
 function buildJavaRuntime(launcher: ModelLauncher): RunManifestJavaRuntime {
+  if (launcher.mode === 'cpp') {
+    return {
+      javaBin: '',
+      available: false,
+      vendor: null,
+      version: null,
+      majorVersion: null,
+      error: 'The C++ model does not use Java.'
+    };
+  }
   const javaBin = launcher.metadata.javaExe ?? process.env.DASHBOARD_JAVA_BIN?.trim() ?? 'java';
   const status = checkJavaRuntime(javaBin);
   const firstLine = firstVersionLine(status.versionOutput);
@@ -282,14 +294,20 @@ function buildJavaRuntime(launcher: ModelLauncher): RunManifestJavaRuntime {
   };
 }
 
+/** The packaged jar, or for the C++ backend the model executable, with its hash. */
 function buildModelArtifact(launcher: ModelLauncher): RunManifestModelArtifact {
-  const modelJar = launcher.metadata.modelJar ?? null;
+  const modelJar = (launcher.mode === 'cpp' ? launcher.metadata.cppModelBin : launcher.metadata.modelJar) ?? null;
   if (!modelJar) {
     return {
       path: null,
       sha256: null,
       available: false,
-      error: launcher.mode === 'maven' ? 'Maven launcher does not use a packaged model jar.' : 'Model jar path is not configured.'
+      error:
+        launcher.mode === 'maven'
+          ? 'Maven launcher does not use a packaged model jar.'
+          : launcher.mode === 'cpp'
+            ? 'C++ model executable is not built yet.'
+            : 'Model jar path is not configured.'
     };
   }
 

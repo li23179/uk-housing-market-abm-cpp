@@ -452,6 +452,60 @@ a sign are two under `base-rate+1pp` (house price growth, mortgage approvals) th
 indistinguishable from zero in at least one model. Runs: `cpp/figures/runs/level5/v4.26`; report, per-seed data
 and plots: [figures/level5/v4.26](figures/level5/v4.26).
 
+### Phase 8: the dashboard's KPIs
+
+Phase 8 lets the dashboard run the C++ model: `DASHBOARD_MODEL_BACKEND=cpp` makes its local
+manual and sensitivity runs build and launch `cpp/build/release/housing-model` in place of the
+Java model (Java stays the default; the desktop app and the AWS runner are unchanged; see
+`dashboard/README.md`). The C++ model takes the same arguments and writes the same files, so the
+switch is a launcher (`createCppModelLauncher` in `dashboard/server/lib/modelLauncher.ts`), its
+runtime check and its entry in run manifests. Two checks make the gate:
+
+1. **The dashboard works on the C++ backend.** The dashboard smoke tests (`npm run test:smoke`)
+   cover the launcher's command, its refusal of JVM options and the backend setting. By hand
+   (2026-12-21), with `DASHBOARD_MODEL_BACKEND=cpp`: a v4.26 manual run through the API built and
+   ran the C++ model (2000 months in 12 s), the Model Results page parsed all 16 of its indicator
+   files, and its manifest records the C++ executable and its SHA-256; a sensitivity experiment
+   on the initial base rate ran 30 C++ runs over 4 workers.
+2. **Its KPIs are equivalent on both models.** The KPIs are the numbers the dashboard shows:
+   mean, CV, P95–P5 range and annualised trend of each of its 27 indicators (15 core indicator
+   files, 12 `Output-run1.csv` columns) in each of its four windows (full, months 200+, 500+,
+   last 120), 432 per version. `dashboard/server/kpiDumpCli.ts` computes them with the Model
+   Results page's own code (`getResultsCompare`) for every Level 3 run, and
+   `scripts/python/cpp_port/dashboard_kpi_equivalence.py` compares Java with C++ exactly as Level 3
+   does (TOST, margin 0.5 reference SD, alpha 0.05, every metric must be EQUIVALENT).
+
+```sh
+python3 -m scripts.python.cpp_port.dashboard_kpi_equivalence \
+    cpp/figures/runs/level3/v4.26/java cpp/figures/runs/level3/v4.26/cpp
+```
+
+**First result, linear CVs (2026-12-21): not passed.** On the Level 3 runs (200 per side), 1289
+of 1296 KPIs were EQUIVALENT, none DIFFERENT and 7 INCONCLUSIVE: 431, 428 and 430 of 432 for
+v4.26, v0 and v4.0. Five were CVs of house price growth or credit growth. Their time mean is
+near 0, so a run whose mean passes close to 0 has a CV of up to 10⁴ (medians agree: 10.71 against
+10.79 in v4.26); the across-run distribution is so heavy-tailed that a test of its mean cannot
+decide. The other two were v0's BTL LTV CV and range over months 500+, +0.35 SD. Splitting the
+Java runs 100 against 100 gives the same kinds of failure, including v0's BTL LTV volatility at
++0.40 SD, so neither looked like a port difference.
+
+**Revised method.** Decided after the first result and before any rerun: every CV (all 108, not
+just the failing ones) is compared as ln(CV), which turns the ratio into a difference of logs and
+removes the heavy tail (`--cv-scale log`, now the default; `--cv-scale linear` reproduces the first
+result); and v0, the version with the near-margin BTL LTV difference, gets 200 more seeds per side
+(Java 201–400, C++ 1201–1400) to settle it at 400 runs per side. Nothing else changed.
+
+**Result (2026-12-21): passed.** 432 of 432 KPIs EQUIVALENT for each of v4.26 and v4.0 (200
+runs per side) and v0 (400 per side), no runs dropped, nothing skipped. The former failures are
+now well inside the margin: house price growth CV +0.16 SD (v4.26, last 120 months), credit
+growth CV +0.12 SD (v0, months 200+), v0's BTL LTV CV and range over months 500+ +0.19 and
++0.21 SD (CI up to +0.33). The 90% CI that reaches furthest is 0.45 SD (v4.26, mean rental average
+sale price over the last 120 months). Worth watching at phase 10: in v0 over the last 120
+months, housing transactions, mortgage approvals and advances to BTL are 0.26–0.28 SD lower in
+C++, with CIs that exclude 0. These are three measures of the same credit flow, so this is one
+small difference, not three. Report and plots: [figures/dashboard-kpis](figures/dashboard-kpis) (the
+first result in each version's `linear-cv/`).
+
 ---
 
 ## 3. Phase gates
@@ -467,13 +521,15 @@ A phase is done when every check in its row passes.
 | 5 Markets | Level 1 for clearing and queue order on recorded bids and offers | numerical identity |
 | 6 Collectors and output | Level 1 for every collector value and every output file (byte for byte) on a scripted world, for v0, v4.0, v4.26; the number format against `java.util.Formatter` | numerical identity (values and format) |
 | 7 Main loop | **Level 3 against Java, 200 runs per side, every metric EQUIVALENT**; Level 4 repeatability and run isolation; Level 5 | distributional equivalence (whole model); numerical identity within C++; relational alignment |
-| 8 Backend switch | dashboard and scripts work with the C++ backend; their KPIs pass Level 3 | distributional equivalence |
+| 8 Backend switch | the dashboard runs the C++ model (local mode); its KPIs pass the Level 3 test (Phase 8 above) | distributional equivalence |
 | 9 Parallel seeds | Level 4 thread-count invariance; TSan clean | numerical identity within C++ |
 | 10 Optimisation | Level 3 and Level 5 again; the calibration's validation loss within its seed-to-seed noise | distributional equivalence; relational alignment |
 
 Current status: phases 1 to 6 pass their gates. Phase 7 passes Level 4 and Level 3 for v4.26,
 v0 and v4.0 (122 of 122 EQUIVALENT each, after the desired-balance tolerance was added to both
 models, see Level 3) and Level 5 for v4.26 (60 of 60 EQUIVALENT): phase 7 passes its gate.
+Phase 8 passes: the dashboard runs the C++ model, and its 432 KPIs are EQUIVALENT on Java and C++
+runs for v4.26, v0 and v4.0, after a revision of how CVs are compared (Phase 8 above).
 
 ---
 

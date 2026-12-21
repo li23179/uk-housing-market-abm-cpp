@@ -1,0 +1,10 @@
+reference: cpp/figures/runs/level3/v4.26/java (200 runs)
+candidate: cpp/figures/runs/level3/v4.26/cpp (200 runs)
+CVs compared on their own scale
+
+metric                                               status        diff/sd   CI low  CI high  note
+tail120/core_housePriceGrowth/cv                     INCONCLUSIVE   +1.889   -0.280   +4.058  
+... 431 EQUIVALENT metrics hidden (use --verbose)
+
+margin ±0.5 reference SD, alpha 0.05, 90% CI in reference-SD units
+432 metrics: 431 EQUIVALENT, 1 INCONCLUSIVE, 0 DIFFERENT

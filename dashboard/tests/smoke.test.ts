@@ -51,10 +51,15 @@ import {
   submitSensitivityExperiment
 } from '../server/lib/sensitivityRuns.js';
 import {
+  buildCppModelLaunchCommand,
   buildMavenModelLaunchCommand,
   buildPackagedModelLaunchCommand,
+  createCppModelLauncher,
+  createDefaultModelLauncher,
   createMavenModelLauncher,
   createPackagedModelLauncher,
+  defaultCppModelBin,
+  getConfiguredModelBackend,
   type ModelLauncher,
   type ModelLauncherMode,
   type ModelLaunchRequest
@@ -1234,6 +1239,62 @@ assert.deepEqual(
 );
 assert.equal(packagedCommand.options.shell, false, 'Expected packaged launcher to disable shell execution');
 assert.equal(packagedCommand.options.cwd, launcherSmokeRequest.repoRoot, 'Expected packaged launcher cwd to be repo root');
+
+const cppCommand = buildCppModelLaunchCommand('/opt/model/housing-model', launcherSmokeRequest);
+assert.equal(cppCommand.command, '/opt/model/housing-model', 'Expected C++ launcher to run the model executable directly');
+assert.deepEqual(
+  cppCommand.args,
+  ['-configFile', launcherSmokeRequest.configPath, '-outputFolder', launcherSmokeRequest.outputPath, '-dev'],
+  'Expected C++ launcher to pass the same model arguments as the Java launchers'
+);
+assert.equal(cppCommand.options.shell, false, 'Expected C++ launcher to disable shell execution');
+assert.equal(cppCommand.options.cwd, launcherSmokeRequest.repoRoot, 'Expected C++ launcher cwd to be repo root');
+assert.throws(
+  () => buildCppModelLaunchCommand('/opt/model/housing-model', apcRequest),
+  /JVM options do not apply to the C\+\+ model/,
+  'Expected C++ launcher to refuse JVM options instead of dropping them'
+);
+const prebuiltCppLauncher = createCppModelLauncher('/opt/model/housing-model', 'cmake-fixture');
+assert.equal(prebuiltCppLauncher.mode, 'cpp', 'Expected C++ launcher mode');
+assert.equal(prebuiltCppLauncher.metadata.cppModelBin, '/opt/model/housing-model', 'Expected prebuilt C++ binary in metadata');
+assert.deepEqual(
+  prebuiltCppLauncher.buildCommand(launcherSmokeRequest),
+  cppCommand,
+  'Expected prebuilt C++ launcher to use the shared C++ command builder'
+);
+const buildingCppLauncher = createCppModelLauncher(null, 'cmake-fixture');
+assert.equal(
+  buildingCppLauncher.buildCommand(launcherSmokeRequest).command,
+  defaultCppModelBin(launcherSmokeRequest.repoRoot),
+  'Expected C++ launcher without a prebuilt binary to run the release build in cpp/build/release'
+);
+assert.ok(
+  buildingCppLauncher.metadata.commandTemplate.startsWith('cmake-fixture --build --preset release --target housing-model'),
+  'Expected C++ launcher without a prebuilt binary to describe its build step'
+);
+{
+  const originalModelBackend = process.env.DASHBOARD_MODEL_BACKEND;
+  try {
+    delete process.env.DASHBOARD_MODEL_BACKEND;
+    assert.equal(getConfiguredModelBackend(), 'java', 'Expected Java to be the default model backend');
+    assert.equal(createDefaultModelLauncher().mode, 'maven', 'Expected the default launcher to be the Maven launcher');
+    process.env.DASHBOARD_MODEL_BACKEND = ' CPP ';
+    assert.equal(getConfiguredModelBackend(), 'cpp', 'Expected DASHBOARD_MODEL_BACKEND to ignore case and spaces');
+    assert.equal(createDefaultModelLauncher().mode, 'cpp', 'Expected DASHBOARD_MODEL_BACKEND=cpp to select the C++ launcher');
+    process.env.DASHBOARD_MODEL_BACKEND = 'c++';
+    assert.throws(
+      () => getConfiguredModelBackend(),
+      /DASHBOARD_MODEL_BACKEND must be "java" or "cpp"/,
+      'Expected an unknown model backend to be an error'
+    );
+  } finally {
+    if (originalModelBackend === undefined) {
+      delete process.env.DASHBOARD_MODEL_BACKEND;
+    } else {
+      process.env.DASHBOARD_MODEL_BACKEND = originalModelBackend;
+    }
+  }
+}
 
 const runtimePathFixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'dashboard-runtime-defaults-'));
 try {

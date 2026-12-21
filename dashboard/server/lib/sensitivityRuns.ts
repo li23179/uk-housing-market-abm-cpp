@@ -43,7 +43,7 @@ import {
   type LogLineSink
 } from './logs/logBuffer';
 import {
-  createMavenModelLauncher,
+  createDefaultModelLauncher,
   type ModelLauncher,
   type ModelLauncherCommand
 } from './modelLauncher';
@@ -297,7 +297,7 @@ const POLICY_CORE_INDICATORS: IndicatorDef[] = [
 ];
 
 const repoStates = new Map<string, RepoState>();
-const defaultSensitivityLauncher = createMavenModelLauncher();
+const defaultSensitivityLauncher = createDefaultModelLauncher();
 let sensitivityLauncherOverrideForTests: ModelLauncher | null = null;
 
 function createSpawnFunctionLauncher(spawnFn: SpawnModelRunFn): ModelLauncher {
@@ -329,6 +329,7 @@ function toRunCommandMetadata(launcher: ModelLauncher): SensitivityExperimentMet
     mavenBin: launcher.metadata.mavenBin,
     javaExe: launcher.metadata.javaExe,
     modelJar: launcher.metadata.modelJar,
+    cppModelBin: launcher.metadata.cppModelBin,
     commandTemplate: launcher.metadata.commandTemplate
   };
 }

@@ -5,10 +5,12 @@ behaviour as Java, checked statistically, not for the same numbers bit for bit. 
 works and how it passes each verification gate is summarised in [ARCHITECTURE.md](ARCHITECTURE.md);
 the full method and results are in [VERIFICATION.md](VERIFICATION.md).
 
-**Status:** phases 1 to 7 are ported: the executable runs whole simulations with the same options
+**Status:** phases 1 to 8 are done: the executable runs whole simulations with the same options
 and output files as the Java model. Compared with Java over 200 runs per side, 122 of 122 output
 metrics are equivalent for each of v4.26, v0 and v4.0, and four policy experiments move the 15
-core indicators by equivalent amounts in both models (Level 5). Next: phase 8, the backend switch.
+core indicators by equivalent amounts in both models (Level 5). The dashboard can run it in place
+of Java (`DASHBOARD_MODEL_BACKEND=cpp`, see [the dashboard README](../dashboard/README.md)), and
+all 432 KPIs it shows are equivalent on both models. Next: phase 9, parallel seeds.
 
 - [Requirements](#requirements)
 - [Build](#build)

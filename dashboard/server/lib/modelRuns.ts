@@ -35,7 +35,7 @@ import {
   type LogLineSink
 } from './logs/logBuffer';
 import {
-  createMavenModelLauncher,
+  createDefaultModelLauncher,
   getConfiguredMavenBin,
   type ModelLauncher,
   type ModelLauncherCommand
@@ -401,7 +401,7 @@ const jobsById = new Map<string, ModelRunJobInternal>();
 const jobOrder: string[] = [];
 let runningJobId: string | null = null;
 let shutdownRequested = false;
-const defaultModelLauncher = createMavenModelLauncher();
+const defaultModelLauncher = createDefaultModelLauncher();
 let modelRunLauncherOverrideForTests: ModelLauncher | null = null;
 
 function createSpawnFunctionLauncher(spawnFn: SpawnModelRunFn): ModelLauncher {
@@ -436,6 +436,11 @@ function formatLauncherProcessError(launcher: ModelLauncher, error: Error): stri
   if (launcher.mode === 'maven') {
     const mavenBin = launcher.metadata.mavenBin ?? getConfiguredMavenBin();
     return `Maven executable "${mavenBin}" was not found. Configure DASHBOARD_MAVEN_BIN or run the API in an environment with Java+Maven (e.g. Docker runtime).`;
+  }
+
+  if (launcher.mode === 'cpp') {
+    const modelBin = launcher.metadata.cppModelBin ?? 'cpp/build/release/housing-model';
+    return `C++ model executable "${modelBin}" was not found. Build it with cmake --build --preset release in cpp/, or set DASHBOARD_CPP_MODEL_BIN.`;
   }
 
   const javaExe = launcher.metadata.javaExe ?? 'java';

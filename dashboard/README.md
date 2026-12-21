@@ -42,6 +42,9 @@ Dashboard API environment variables:
 - `DASHBOARD_WRITE_USERNAME` + `DASHBOARD_WRITE_PASSWORD` (optional pair): enables write-login mode when both are set.
 - `DASHBOARD_DELETE_KEY` (optional): private key required for deleting remote AWS experiment queue entries and artifacts. This is separate from the write username/password.
 - `DASHBOARD_MAVEN_BIN` (optional): Maven executable used by model runs (defaults to the repo-local Maven wrapper).
+- `DASHBOARD_MODEL_BACKEND` (optional, dev mode): `java` by default; set `cpp` to run manual and sensitivity runs on the C++ port of the model (`cpp/`, see `cpp/README.md`). Any other value stops the server at startup. Applies to local runs only: the desktop app keeps its packaged Java model and `aws_ssm` keeps the remote Java runner.
+- `DASHBOARD_CPP_MODEL_BIN` (optional, C++ backend): a prebuilt C++ model executable. Unset, the dashboard builds `cpp/build/release/housing-model` with CMake before the first run, as the Maven launcher compiles the Java model.
+- `DASHBOARD_CMAKE_BIN` (optional, C++ backend): CMake executable used to build the C++ model (defaults to `cmake`).
 - `DASHBOARD_RESULTS_CAP_MB` (optional): total `Results/` storage cap in MB for dashboard-managed runs (defaults to `400`). New run submissions are blocked when usage is at/above cap after managed-run pruning.
 - `DASHBOARD_LOG_MEMORY` (optional): set to `true` to log request duration plus RSS/heap deltas for public API routes.
 - `DASHBOARD_EXECUTION_BACKEND` (optional): `local_maven` by default; set `aws_ssm` in AWS when experiment submissions should dispatch to the EC2 runner instead of running Java/Maven in the API container.

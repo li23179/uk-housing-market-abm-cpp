@@ -4,9 +4,14 @@ import fs from 'node:fs';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
-import { checkRuntimeDependencies, type RuntimeDependencyStatus } from './lib/runtimeDeps';
+import { checkRuntimeDependencies, type RuntimeDependencyOptions, type RuntimeDependencyStatus } from './lib/runtimeDeps';
 import { createRuntimePathsFromEnv, type RuntimePaths } from './lib/runtimePaths';
-import type { ModelLauncher } from './lib/modelLauncher';
+import {
+  createDefaultModelLauncher,
+  getConfiguredCmakeBin,
+  getConfiguredModelBackend,
+  type ModelLauncher
+} from './lib/modelLauncher';
 import {
   createRemoteExecutionConfigFromEnv,
   getExecutionBackendFromEnv,
@@ -126,6 +131,9 @@ function isModelLauncherRuntimeAvailable(
   if (launcher?.mode === 'packaged') {
     return runtimeDependencies.java.available && runtimeDependencies.modelArtifact.exists;
   }
+  if (launcher?.mode === 'cpp') {
+    return Boolean(runtimeDependencies.cppModel?.available);
+  }
   return runtimeDependencies.java.available && runtimeDependencies.maven.available;
 }
 
@@ -137,6 +145,15 @@ function getModelRunsRuntimeUnavailableReason(
 ): string {
   if (executionBackend === 'aws_ssm' && !remoteExecution) {
     return 'Remote experiment execution is unavailable because AWS_RUNNER_INSTANCE_ID and AWS_ARTIFACTS_BUCKET are not configured.';
+  }
+  if (launcher?.mode === 'cpp') {
+    const cppModel = runtimeDependencies.cppModel;
+    if (cppModel?.prebuilt) {
+      return `Model execution is unavailable because the C++ model does not run: ${cppModel.modelBin}.`;
+    }
+    return `Model execution is unavailable because CMake, needed to build the C++ model, does not run: ${
+      cppModel?.cmakeBin ?? 'cmake'
+    }.`;
   }
   if (launcher?.mode !== 'packaged') {
     return MODEL_RUNS_DISABLED_REASON_RUNTIME;
@@ -201,6 +218,24 @@ function createMemoryLoggingMiddleware(memoryLoggingEnabled: boolean, serverLog?
   };
 }
 
+/**
+ * What to check for the launcher in use. Called once at startup: the C++ launcher records its
+ * binary in its metadata after its first build, and the checks should keep describing whether a
+ * prebuilt binary was configured.
+ */
+function buildRuntimeDependencyOptions(runtimePaths: RuntimePaths, launcher: ModelLauncher | undefined): RuntimeDependencyOptions {
+  return {
+    runtimePaths,
+    javaBin: launcher?.metadata.javaExe,
+    mavenBin: launcher?.metadata.mavenBin,
+    modelJar: launcher?.metadata.modelJar,
+    cppModel:
+      launcher?.mode === 'cpp'
+        ? { modelBin: launcher.metadata.cppModelBin ?? null, cmakeBin: getConfiguredCmakeBin() }
+        : null
+  };
+}
+
 function createRouteContext(input: {
   repoRoot: string;
   runtimePaths: RuntimePaths;
@@ -216,12 +251,7 @@ function createRouteContext(input: {
   serverLog?: RotatingLogWriter;
   modelLog?: RotatingLogWriter;
 }): RouteContext {
-  const runtimeDependencyOptions = {
-    runtimePaths: input.runtimePaths,
-    javaBin: input.launcher?.metadata.javaExe,
-    mavenBin: input.launcher?.metadata.mavenBin,
-    modelJar: input.launcher?.metadata.modelJar
-  };
+  const runtimeDependencyOptions = buildRuntimeDependencyOptions(input.runtimePaths, input.launcher);
   const getRuntimeDependencies = () => checkRuntimeDependencies(runtimeDependencyOptions);
   const resolveRuntimePolicy = (req: express.Request): RuntimePolicy => {
     const viewMode = resolveDashboardViewMode(req);
@@ -410,6 +440,18 @@ function logRuntimeDependencies(
   logInfo(`[runtime-paths] resultsRoot=${runtimePaths.resultsRoot}`, serverLog);
   logInfo(`[runtime-paths] tempRoot=${runtimePaths.tempRoot}`, serverLog);
   logInfo(`[runtime-paths] logsRoot=${runtimePaths.logsRoot}`, serverLog);
+  logInfo(`[runtime-deps] model backend=${launcher?.mode === 'cpp' ? 'cpp' : 'java'}`, serverLog);
+  const cppModel = startupRuntimeDependencies.cppModel;
+  if (cppModel) {
+    logInfo(
+      `[runtime-deps] cpp model=${cppModel.available ? 'available' : 'missing'} bin=${cppModel.modelBin} ` +
+        `${cppModel.prebuilt ? 'prebuilt' : `built on first run with ${cppModel.cmakeBin}`}`,
+      serverLog
+    );
+    if (cppModel.error) {
+      logError(`[runtime-deps] cpp model error: ${cppModel.error}`, serverLog);
+    }
+  }
   logInfo(`[runtime-deps] java=${startupRuntimeDependencies.java.available ? 'available' : 'missing'}`, serverLog);
   logInfo(`[runtime-deps] java bin=${startupRuntimeDependencies.javaBin}`, serverLog);
   if (startupRuntimeDependencies.java.versionOutput) {
@@ -526,12 +568,10 @@ export async function startDashboardServer(options: StartDashboardServerOptions 
   const memoryLoggingEnabled = options.memoryLoggingEnabled ?? (envValue('DASHBOARD_LOG_MEMORY').toLowerCase() === 'true');
   const loggers = createPersistentLoggers(runtimePaths.logsRoot, options.logRotation);
   loggers.app.writeLine(`[lifecycle] dashboard server starting mode=${runtimePaths.mode}`);
-  const startupRuntimeDependencies = checkRuntimeDependencies({
-    runtimePaths,
-    javaBin: options.launcher?.metadata.javaExe,
-    mavenBin: options.launcher?.metadata.mavenBin,
-    modelJar: options.launcher?.metadata.modelJar
-  });
+  // Local runs use the Java model unless DASHBOARD_MODEL_BACKEND=cpp. The Java default stays
+  // undefined here, so model and sensitivity runs keep using their own Maven launchers.
+  const launcher = options.launcher ?? (getConfiguredModelBackend() === 'cpp' ? createDefaultModelLauncher() : undefined);
+  const startupRuntimeDependencies = checkRuntimeDependencies(buildRuntimeDependencyOptions(runtimePaths, launcher));
   const staticRoot = resolveStaticRoot(dashboardRoot, options, runtimePaths);
 
   if (options.logStartup ?? true) {
@@ -539,7 +579,7 @@ export async function startDashboardServer(options: StartDashboardServerOptions 
       runtimePaths,
       startupRuntimeDependencies,
       modelRunsConfigured,
-      options.launcher,
+      launcher,
       remoteExecution,
       executionBackend,
       loggers.server
@@ -559,7 +599,7 @@ export async function startDashboardServer(options: StartDashboardServerOptions 
     isDevRuntime,
     memoryLoggingEnabled,
     startupRuntimeDependencies,
-    launcher: options.launcher,
+    launcher,
     remoteExecution,
     executionBackend,
     serverLog: loggers.server,

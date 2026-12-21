@@ -5,7 +5,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crossSpawn from 'cross-spawn';
 
-export type ModelLauncherMode = 'maven' | 'packaged';
+export type ModelLauncherMode = 'maven' | 'packaged' | 'cpp';
+
+/** Which model the dashboard runs locally: the Java model (default) or its C++ port in cpp/. */
+export type ModelBackend = 'java' | 'cpp';
 
 export interface ModelLaunchRequest {
   repoRoot: string;
@@ -27,6 +30,7 @@ export interface ModelLauncherMetadata {
   mavenBin?: string;
   javaExe?: string;
   modelJar?: string;
+  cppModelBin?: string;
 }
 
 export interface ModelLauncher {
@@ -230,4 +234,130 @@ export function createPackagedModelLauncher(javaExe: string, modelJar: string): 
       return spawnCommand(command.command, command.args, command.options);
     }
   };
+}
+
+const MODEL_BACKEND_ENV = 'DASHBOARD_MODEL_BACKEND';
+const CPP_MODEL_BIN_ENV = 'DASHBOARD_CPP_MODEL_BIN';
+const CMAKE_BIN_ENV = 'DASHBOARD_CMAKE_BIN';
+const CPP_BUILD_PRESET = 'release';
+const CPP_MODEL_TARGET = 'housing-model';
+
+/**
+ * Reads DASHBOARD_MODEL_BACKEND: unset or "java" runs the Java model, "cpp" the C++ port.
+ * Any other value is an error, so a typo cannot silently run the wrong model.
+ */
+export function getConfiguredModelBackend(): ModelBackend {
+  const raw = process.env[MODEL_BACKEND_ENV]?.trim().toLowerCase() ?? '';
+  if (raw === '' || raw === 'java') {
+    return 'java';
+  }
+  if (raw === 'cpp') {
+    return 'cpp';
+  }
+  throw new Error(`${MODEL_BACKEND_ENV} must be "java" or "cpp", not "${process.env[MODEL_BACKEND_ENV]}".`);
+}
+
+/** The prebuilt C++ model set by DASHBOARD_CPP_MODEL_BIN, or null to build it from cpp/ in the repository. */
+export function getConfiguredCppModelBin(): string | null {
+  return process.env[CPP_MODEL_BIN_ENV]?.trim() || null;
+}
+
+export function getConfiguredCmakeBin(): string {
+  return process.env[CMAKE_BIN_ENV]?.trim() || 'cmake';
+}
+
+/** Where the release preset of cpp/CMakePresets.json puts the model executable. */
+export function defaultCppModelBin(repoRoot: string): string {
+  const executable = process.platform === 'win32' ? `${CPP_MODEL_TARGET}.exe` : CPP_MODEL_TARGET;
+  return path.join(repoRoot, 'cpp', 'build', CPP_BUILD_PRESET, executable);
+}
+
+/**
+ * The C++ model takes the same arguments as the Java model. JVM options have no meaning for it,
+ * so a request that carries any is refused rather than silently run without them.
+ */
+export function buildCppModelLaunchCommand(modelBin: string, request: ModelLaunchRequest): ModelLauncherCommand {
+  if (request.javaOptions && request.javaOptions.length > 0) {
+    throw new Error(`JVM options do not apply to the C++ model: ${request.javaOptions.join(' ')}`);
+  }
+  return {
+    command: modelBin,
+    args: ['-configFile', request.configPath, '-outputFolder', request.outputPath, '-dev'],
+    options: {
+      cwd: request.repoRoot,
+      shell: false
+    },
+    commandTemplate: `${modelBin} -configFile <path> -outputFolder <path> -dev`
+  };
+}
+
+/**
+ * Launches the C++ model. With a prebuilt binary (DASHBOARD_CPP_MODEL_BIN or the modelBin argument)
+ * prepare only checks that it exists. Otherwise prepare configures (first time only) and builds the
+ * release preset in <repoRoot>/cpp, as the Maven launcher compiles the Java model; the build is
+ * incremental, so it is quick when nothing changed.
+ */
+export function createCppModelLauncher(
+  modelBin: string | null = getConfiguredCppModelBin(),
+  cmakeBin = getConfiguredCmakeBin()
+): ModelLauncher {
+  const preparedByRepoRoot = new Map<string, string>();
+  const buildCommandTemplate = `${cmakeBin} --build --preset ${CPP_BUILD_PRESET} --target ${CPP_MODEL_TARGET}`;
+  const metadata: ModelLauncherMetadata = {
+    mode: 'cpp',
+    ...(modelBin ? { cppModelBin: modelBin } : {}),
+    commandTemplate: modelBin
+      ? `${modelBin} -configFile <path> -outputFolder <path> -dev`
+      : `${buildCommandTemplate} && cpp/build/${CPP_BUILD_PRESET}/${CPP_MODEL_TARGET} -configFile <path> -outputFolder <path> -dev`
+  };
+
+  const resolveBin = (repoRoot: string): string => modelBin ?? defaultCppModelBin(repoRoot);
+
+  const prepare = (request: Pick<ModelLaunchRequest, 'repoRoot'>): string => {
+    const repoRoot = path.resolve(request.repoRoot);
+    const cached = preparedByRepoRoot.get(repoRoot);
+    if (cached) {
+      return cached;
+    }
+
+    const bin = resolveBin(repoRoot);
+    if (!modelBin) {
+      const cppRoot = path.join(repoRoot, 'cpp');
+      const buildDir = path.join(cppRoot, 'build', CPP_BUILD_PRESET);
+      if (!fs.existsSync(path.join(buildDir, 'CMakeCache.txt'))) {
+        runCheckedPreparationCommand(cmakeBin, ['--preset', CPP_BUILD_PRESET], cppRoot, 'configure the C++ model build');
+      }
+      runCheckedPreparationCommand(
+        cmakeBin,
+        ['--build', '--preset', CPP_BUILD_PRESET, '--target', CPP_MODEL_TARGET],
+        cppRoot,
+        'build the C++ model for dashboard execution'
+      );
+    }
+    if (!fs.existsSync(bin)) {
+      throw new Error(`C++ model executable not found: ${bin}`);
+    }
+    preparedByRepoRoot.set(repoRoot, bin);
+    metadata.cppModelBin = bin;
+    return bin;
+  };
+
+  return {
+    mode: 'cpp',
+    metadata,
+    prepare: (request) => {
+      prepare(request);
+    },
+    buildCommand: (request) =>
+      buildCppModelLaunchCommand(preparedByRepoRoot.get(path.resolve(request.repoRoot)) ?? resolveBin(request.repoRoot), request),
+    launch: (request) => {
+      const command = buildCppModelLaunchCommand(prepare(request), request);
+      return spawnCommand(command.command, command.args, command.options);
+    }
+  };
+}
+
+/** The launcher for local runs, chosen by DASHBOARD_MODEL_BACKEND. */
+export function createDefaultModelLauncher(): ModelLauncher {
+  return getConfiguredModelBackend() === 'cpp' ? createCppModelLauncher() : createMavenModelLauncher();
 }

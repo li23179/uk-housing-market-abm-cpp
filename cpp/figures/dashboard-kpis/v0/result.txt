@@ -1,0 +1,9 @@
+reference: cpp/figures/runs/level3/v0/java, cpp/figures/runs/dashboard-kpis/v0/java (400 runs)
+candidate: cpp/figures/runs/level3/v0/cpp, cpp/figures/runs/dashboard-kpis/v0/cpp (400 runs)
+CVs compared as ln(CV)
+
+metric                                               status        diff/sd   CI low  CI high  note
+... 432 EQUIVALENT metrics hidden (use --verbose)
+
+margin ±0.5 reference SD, alpha 0.05, 90% CI in reference-SD units
+432 metrics: 432 EQUIVALENT, 0 INCONCLUSIVE, 0 DIFFERENT

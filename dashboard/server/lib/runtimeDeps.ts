@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { defaultCppModelBin } from './modelLauncher';
 import type { RuntimePaths } from './runtimePaths';
 
 export interface RuntimeDependencyResult {
@@ -27,12 +28,23 @@ export interface ModelArtifactDiagnostic {
   error?: string;
 }
 
+/**
+ * The C++ model backend. With a prebuilt binary it must run (`-help`); without one the launcher
+ * builds it from cpp/, so CMake must run instead.
+ */
+export interface CppModelDiagnostic extends RuntimeDependencyResult {
+  modelBin: string;
+  prebuilt: boolean;
+  cmakeBin: string;
+}
+
 export interface RuntimeDependencyStatus {
   java: RuntimeDependencyResult;
   maven: RuntimeDependencyResult;
   javaBin: string;
   mavenBin: string;
   modelArtifact: ModelArtifactDiagnostic;
+  cppModel?: CppModelDiagnostic;
   runtimePaths?: {
     mode: RuntimePaths['mode'];
     dataRoot: RuntimePathDiagnostic;
@@ -47,6 +59,8 @@ export interface RuntimeDependencyOptions {
   javaBin?: string;
   mavenBin?: string;
   modelJar?: string | null;
+  /** Check the C++ model backend too; null or undefined skips it. */
+  cppModel?: { modelBin: string | null; cmakeBin: string } | null;
 }
 
 function shouldUseShellForCommand(command: string): boolean {
@@ -164,6 +178,22 @@ function checkModelArtifact(modelJar: string | null): ModelArtifactDiagnostic {
   };
 }
 
+export function checkCppModelRuntime(
+  options: { modelBin: string | null; cmakeBin: string },
+  repoRoot?: string
+): CppModelDiagnostic {
+  const modelBin = options.modelBin ?? defaultCppModelBin(repoRoot ?? '.');
+  const prebuilt = options.modelBin !== null;
+  const result = prebuilt ? runVersionCheck(modelBin, ['-help']) : runVersionCheck(options.cmakeBin, ['--version']);
+  return {
+    ...result,
+    ...(result.available || !prebuilt ? {} : { error: `C++ model executable does not run: ${modelBin}. ${result.error ?? ''}`.trim() }),
+    modelBin,
+    prebuilt,
+    cmakeBin: options.cmakeBin
+  };
+}
+
 function checkPathExists(root: string): RuntimePathDiagnostic {
   if (!fs.existsSync(root)) {
     return {
@@ -244,6 +274,9 @@ export function checkRuntimeDependencies(options: RuntimeDependencyOptions | str
     javaBin,
     mavenBin,
     modelArtifact: checkModelArtifact(modelJar),
+    ...(normalizedOptions.cppModel
+      ? { cppModel: checkCppModelRuntime(normalizedOptions.cppModel, normalizedOptions.runtimePaths?.repoRoot) }
+      : {}),
     ...(normalizedOptions.runtimePaths ? { runtimePaths: checkRuntimePaths(normalizedOptions.runtimePaths) } : {})
   };
 }
