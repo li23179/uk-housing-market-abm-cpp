@@ -60,6 +60,12 @@ if(HOUSING_SANITIZE)
     target_compile_options(housing_options INTERFACE
         -fsanitize=${_sanitizers} -fno-omit-frame-pointer -fno-sanitize-recover=all)
     target_link_options(housing_options INTERFACE -fsanitize=${_sanitizers})
+    # GCC warns that sanitizer instrumentation can cause false -Wmaybe-uninitialized warnings; with
+    # ASan at -O1, GCC 15 gives them inside libstdc++'s <regex>. The ci preset (GCC at -O2, no
+    # sanitizer) still checks this warning on the model's own code.
+    if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+        target_compile_options(housing_options INTERFACE -Wno-maybe-uninitialized)
+    endif()
 endif()
 
 #--------------------------------------------------------------------------------------------------
