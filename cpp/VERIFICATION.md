@@ -395,23 +395,51 @@ counted: not closing a run's micro data files, which their destructors close. Th
 showed that the end-to-end test's regular expression matched without the last month; it was
 replaced by a script that checks every row.
 
-### Level 5: relational alignment (planned)
+### Level 5: relational alignment
 
 Level 3 shows that the two models agree at the parameters tested. Level 5 shows that they also
 respond the same way when parameters change, which is what the model is used for: policy
-experiments. It is not built yet; the plan:
+experiments. It belongs at phase 7, once the whole model runs, and again at phase 10. The tool is
+`scripts/python/cpp_port/relational_alignment.py`; the method below was fixed on 2026-12-21,
+before any Level 5 result was looked at.
 
-1. Choose experiments that the model is used for, each a baseline config and a changed one, e.g.
-   first-time-buyer LTV limit 0.95 → 0.75; LTI soft limit 4.5 → 3.5; base rate +1 percentage
-   point; BTL probability ×2.
-2. For each, run both models on both configs (200 seeds each) and compute the effect on each key
-   indicator: changed minus baseline (house price growth, transactions, credit growth, rental
-   yield, LTV and LTI distributions).
-3. Pass if, for every experiment and indicator, the effects have the same sign and the difference
-   between the Java and C++ effects passes TOST at a margin fixed in advance.
+**Experiments**, each a change to the v4.26 baseline config:
 
-This mostly reuses Level 3 (`stat_equivalence.py` on effects instead of levels). It belongs at
-phase 7, once the whole model runs, and again at phase 10.
+| Experiment | Change |
+|---|---|
+| `ftb-ltv-0.75` | `CENTRAL_BANK_LTV_HARD_MAX_FTB` 0.95 → 0.75 |
+| `lti-soft-3.5` | `CENTRAL_BANK_LTI_SOFT_MAX_FTB` and `_HM` 4.5 → 3.5 |
+| `base-rate+1pp` | `CENTRAL_BANK_INITIAL_BASE_RATE` and `BANK_INITIAL_RATE` +0.01 (the initial spread over the base rate is unchanged; raising only the base rate would start the run with a negative spread) |
+| `btl-probability-x2` | `BTL_PROBABILITY_MULTIPLIER` 1.76 → 3.52 |
+
+**Indicators**: the 15 core indicator files (`coreIndicator-*.csv`) that the dashboard's policy
+experiments use: house price growth, price to income, transactions, mortgage approvals, advances
+to FTB, HM and BTL, credit growth, debt to income (all and owner-occupier), owner-occupier LTV and
+LTI, BTL LTV, rental yield and interest rate spread. Each run is reduced to its time mean over
+months 200 to 2000, the Level 3 window.
+
+**Effect**: each model runs the baseline and every experiment with the same seeds (Java 1-200,
+C++ 1001-1200, as in Level 3); a seed's effect is its experiment value minus its baseline value.
+Pairing by seed removes the part of the run-to-run noise that the two configs share.
+
+**Pass**, for every experiment and indicator (60 comparisons):
+
+1. *Equivalent*: the Level 3 TOST (`stat_equivalence.compare_metric`) on the 200 Java against the
+   200 C++ effects, with margin 0.5 SD of the Java per-seed effects, at alpha 0.05. DIFFERENT if a
+   Welch t-test finds a difference after Holm correction over the 60 comparisons.
+2. *Same sign*: never OPPOSITE, i.e. not both mean effects nonzero (two-sided t-test at 0.05) with
+   opposite signs. An effect indistinguishable from zero has no sign to compare.
+
+With 200 seeds per side one comparison passes the TOST with probability about 99.9% when the
+models agree, so all 60 pass with probability about 95%. The report also gives each Java effect
+in baseline across-run SDs, which shows whether an experiment moves an indicator at all.
+
+```sh
+python3 -m scripts.python.cpp_port.relational_alignment run     --out tmp/level5/v4.26   # ~2 h
+python3 -m scripts.python.cpp_port.relational_alignment compare tmp/level5/v4.26
+```
+
+Status: running (2026-12-21).
 
 ---
 
