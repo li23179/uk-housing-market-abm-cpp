@@ -103,6 +103,9 @@ public:
     [[nodiscard]] double getHomeEquity() const;
     /// The mortgage on a house, or null.
     [[nodiscard]] MortgageAgreement* mortgageFor(const House& house) const;
+    /// The mortgage on a house this household owns (an inherited house has a zero one); throws
+    /// std::logic_error if there is none, which would be a bug.
+    [[nodiscard]] MortgageAgreement& mortgageOn(const House& house) const;
     /// The monthly payment on a house, or 0.
     [[nodiscard]] double monthlyPaymentOn(const House& house) const;
     [[nodiscard]] double getSavingRate() const noexcept { return savingRate_; }

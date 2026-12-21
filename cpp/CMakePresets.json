@@ -32,28 +32,31 @@
     },
     {
       "name": "asan",
-      "displayName": "Debug + AddressSanitizer + UndefinedBehaviorSanitizer (Linux; hangs/crashes on macOS 26 with Apple clang 17)",
+      "displayName": "Debug (-O1) + AddressSanitizer + UndefinedBehaviorSanitizer (Linux; hangs/crashes on macOS 26 with Apple clang 17)",
       "inherits": "base",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_CXX_FLAGS_DEBUG": "-g -O1",
         "HOUSING_SANITIZE": "address;undefined"
       }
     },
     {
       "name": "tsan",
-      "displayName": "Debug + ThreadSanitizer (Linux; hangs/crashes on macOS 26 with Apple clang 17)",
+      "displayName": "Debug (-O1) + ThreadSanitizer (Linux; hangs/crashes on macOS 26 with Apple clang 17)",
       "inherits": "base",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_CXX_FLAGS_DEBUG": "-g -O1",
         "HOUSING_SANITIZE": "thread"
       }
     },
     {
       "name": "ubsan",
-      "displayName": "Debug + UndefinedBehaviorSanitizer only (works on macOS 26 with Apple clang 17)",
+      "displayName": "Debug (-O1) + UndefinedBehaviorSanitizer only (works on macOS 26 with Apple clang 17)",
       "inherits": "base",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_CXX_FLAGS_DEBUG": "-g -O1",
         "HOUSING_SANITIZE": "undefined"
       }
     },

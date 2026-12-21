@@ -182,7 +182,7 @@ void Household::manageHouse(House& house) {
     if (HouseOfferRecord* forSale = house.getSaleRecord(); forSale != nullptr) {
         if (env_->time > forSale->gettInitialListing()) {
             const double newPrice = behaviour_.rethinkHouseSalePrice(*forSale);
-            if (newPrice > mortgageFor(house)->principal) {
+            if (newPrice > mortgageOn(house).principal) {
                 env_->saleMarket.updateOffer(*forSale, newPrice);
             } else {
                 env_->saleMarket.removeOffer(*forSale);
@@ -236,10 +236,10 @@ void Household::completeHouseSale(HouseOfferRecord& sale) {
     House& house = sale.getHouse();
     // Receive the price and repay as much of the mortgage as possible
     bankBalance_ += sale.getPrice();
-    MortgageAgreement* mortgage = mortgageFor(house);
-    bankBalance_ -= mortgage->payoff(bankBalance_);
+    MortgageAgreement& mortgage = mortgageOn(house);
+    bankBalance_ -= mortgage.payoff(bankBalance_);
     // No debt left: forget the house (otherwise the debt stays, see step)
-    if (mortgage->nPayments == 0) housePayments_.erase(&house);
+    if (mortgage.nPayments == 0) housePayments_.erase(&house);
     // Withdraw it from the rental market
     if (house.isOnRentalMarket()) env_->rentalMarket.removeOffer(*house.getRentalRecord());
     // Leave it if it was the home (temporarily homeless), or evict the tenant
@@ -428,13 +428,19 @@ std::int32_t Household::getNProperties() const {
 
 double Household::getHomeEquity() const {
     if (!isHomeowner()) return 0.0;
-    return env_->housingMarketStats.getExpAvSalePriceForQuality(home_->getQuality()) - mortgageFor(*home_)->principal;
+    return env_->housingMarketStats.getExpAvSalePriceForQuality(home_->getQuality()) - mortgageOn(*home_).principal;
 }
 
 MortgageAgreement* Household::mortgageFor(const House& house) const {
     const auto it = housePayments_.find(const_cast<House*>(&house));
     if (it == housePayments_.end()) return nullptr;
     return dynamic_cast<MortgageAgreement*>(it->second.get());
+}
+
+MortgageAgreement& Household::mortgageOn(const House& house) const {
+    MortgageAgreement* mortgage = mortgageFor(house);
+    if (mortgage == nullptr) throw std::logic_error("Household: an owned house without a mortgage agreement");
+    return *mortgage;
 }
 
 double Household::monthlyPaymentOn(const House& house) const {
