@@ -66,7 +66,7 @@ drifted.
 | 2. Random parts, statistically | Does each draw come from the right distribution? | Catch2 tests at fixed seeds: Kolmogorov–Smirnov, chi-square | below the α = 0.001 critical value |
 | 3. Whole model against Java | Are the C++ model's outputs equivalent in distribution to Java's? | `stat_equivalence.py` (TOST) | every metric EQUIVALENT |
 | 4. C++ against itself | Does a run depend only on its config and seed? | `compare_outputs.py --rtol 0 --atol 0` | identical output |
-| 5. Relational alignment | Do both models respond the same way to the same change? | not built yet (see below) | effects agree in sign, and in size within a margin |
+| 5. Relational alignment | Do both models respond the same way to the same change? | `relational_alignment.py` (paired TOST) | every effect EQUIVALENT, none of opposite sign |
 
 ### Level 0: build hygiene
 
@@ -505,6 +505,28 @@ months, housing transactions, mortgage approvals and advances to BTL are 0.26–
 C++, with CIs that exclude 0. These are three measures of the same credit flow, so this is one
 small difference, not three. Report and plots: [figures/dashboard-kpis](figures/dashboard-kpis) (the
 first result in each version's `linear-cv/`).
+
+### Every input-data version: a smoke test
+
+Levels 1 and 3 check the C++ against Java on three versions, v0, v4.0 and v4.26. These are enough
+for correctness, because every version goes through the same loaders and model code. They cover
+three of the age-distribution files and both names of the BTL probability file, and phase 2
+checks the config loader on every version. But the 54 version folders hold 6 different sets of
+data files, so a smoke test checks that the C++ model at least loads and runs on every version:
+
+```bash
+python3 -m scripts.python.cpp_port.smoke_all_versions             # 12 months each, about 2 s
+python3 -m scripts.python.cpp_port.smoke_all_versions --steps 2000 # full length, about 2.5 min
+```
+
+Each version runs once (seed 1, its own config, only the core indicators recorded). It passes if
+every `DATA_*` path points into its own folder (a missing file would otherwise fall back to
+`src/main/resources` without anyone noticing), and the model exits 0, prints no exception and
+writes a row for every month. The test does not check results.
+
+Result (2026-12-28): **54 of 54 versions pass**, at 12 months and at 2,000 months. The test was
+checked with three planted faults, all detected: a data file missing from a version folder, a
+data file with a non-numeric row, and an output file one month short.
 
 ---
 

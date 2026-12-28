@@ -142,6 +142,10 @@ The tests compare the deterministic parts exactly with dumps from the Java model
 repository root with `python3 -m scripts.python.cpp_port.java_reference_fixture` (`--check` only
 checks they are up to date).
 
+To check that the C++ model loads and runs on every input-data version (54 of them, 12 months
+each, about 2 seconds), from the repository root: `python3 -m scripts.python.cpp_port.smoke_all_versions`
+(`--steps 2000` for full-length runs). It checks that each version runs, not that its results are right.
+
 ## Compare with Java
 
 The C++ uses a different random number generator, so a C++ run never reproduces a Java run number
