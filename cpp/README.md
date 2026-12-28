@@ -5,12 +5,13 @@ behaviour as Java, checked statistically, not for the same numbers bit for bit. 
 works and how it passes each verification gate is summarised in [ARCHITECTURE.md](ARCHITECTURE.md);
 the full method and results are in [VERIFICATION.md](VERIFICATION.md).
 
-**Status:** phases 1 to 8 are done: the executable runs whole simulations with the same options
+**Status:** phases 1 to 9 are done: the executable runs whole simulations with the same options
 and output files as the Java model. Compared with Java over 200 runs per side, 122 of 122 output
 metrics are equivalent for each of v4.26, v0 and v4.0, and four policy experiments move the 15
 core indicators by equivalent amounts in both models (Level 5). The dashboard can run it in place
 of Java (`DASHBOARD_MODEL_BACKEND=cpp`, see [the dashboard README](../dashboard/README.md)), and
-all 432 KPIs it shows are equivalent on both models. Next: phase 9, parallel seeds.
+all 432 KPIs it shows are equivalent on both models. Several runs of a launch can run at once
+(`-threads N`), with the same output as one after the other. Next: phase 10, optimisation.
 
 - [Requirements](#requirements)
 - [Build](#build)
@@ -69,6 +70,7 @@ cpp/build/release/housing-model -configFile src/main/resources/config.properties
 | `-outputFolder <path>` | where the results go (default `Results/<timestamp>/`) |
 | `-dev` | write into an existing output folder without asking and without erasing it (files of the same name are overwritten). Without it, an existing folder triggers a prompt to erase its content, as in Java |
 | `-help` | list the options |
+| `-threads <n>` | run up to *n* of the `N_SIMS` runs at once, each on its own thread (default 1; C++ only). The output files are the same for any *n* |
 
 A 2000-month run with 10,000 households takes about 25 s. Progress is printed every 100 months
 ("Simulation: 1, time: 100"), and the computing time at the end. The exit code is 0 on success and
@@ -110,7 +112,7 @@ ctest --preset release                       # every test (about a minute)
 tests/run_by_phase.sh --preset release       # every test, phase by phase, with a heading per phase
 ```
 
-Every test carries the porting phase it belongs to (`phase1` to `phase7`) and its area (`cli`,
+Every test carries the porting phase it belongs to (`phase1` to `phase7`, and `phase9`) and its area (`cli`,
 `config`, `data`, `agents`, `java-reference`, `model`, ...):
 
 ```bash
@@ -136,6 +138,7 @@ What the phases test:
 | 5 | the sale and rental markets |
 | 6 | the statistics collectors and output files (byte for byte against Java) |
 | 7 | the main loop: repeatability, run isolation, a consistent world every month, the executable end to end |
+| 9 | runs on several threads: the same output at any thread count, core indicator lines in run order, errors, the `-threads` option |
 
 The tests compare the deterministic parts exactly with dumps from the Java model, kept in
 `tests/fixtures/java-reference.tar.xz`. After changing the Java model, regenerate them from the

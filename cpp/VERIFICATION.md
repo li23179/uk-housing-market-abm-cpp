@@ -43,7 +43,7 @@ noise, so those parts are compared with Java value by value.
 | Standard | Applies to | Verified by | Phases | Status |
 |---|---|---|---|---|
 | **Numerical identity**, C++ against Java | deterministic parts: command line, config, data loading, utilities, and later decisions given their random draws, mortgage maths, taxes, market clearing on fixed bids, output format | **Level 1**: Java reference dumps, exact (values read from files) or within 1e-13 relative (computed values) | 1, 2, 3, 4, 5, 6 | done for phases 1–6 |
-| **Numerical identity**, C++ against itself | whole runs on one platform | **Level 4**: repeatability, run isolation, thread-count invariance | 7, 9 | done for phase 7 (thread counts: phase 9) |
+| **Numerical identity**, C++ against itself | whole runs on one platform | **Level 4**: repeatability, run isolation, thread-count invariance | 7, 9 | done for phases 7 and 9 |
 | **Distributional equivalence**, components | each random draw: which distribution and parameters | **Level 2**: KS and chi-square tests at fixed seeds | 2, 4, 5 | done for phases 2, 4 and 5 |
 | **Distributional equivalence**, whole model | every output metric | **Level 3**: TOST equivalence test, 200 Java runs against 200 C++ runs | 7, 8, 10 | v4.26, v0 and v4.0: 122 of 122 EQUIVALENT each (after the desired-balance tolerance, see Level 3) |
 | **Relational alignment** | responses to policy and parameter changes | **Level 5**: the same experiment in both models gives effects of the same sign and size | 7, 10 | v4.26: 60 of 60 EQUIVALENT, no opposite sign (4 policy experiments × 15 core indicators) |
@@ -370,9 +370,9 @@ the same for folders of runs):
 - **Repeatability**: the same config and seed twice gives identical output.
 - **Run isolation**: `N_SIMS = 3` in one process equals three separate processes with the per-run
   seeds.
-- **Thread-count invariance** (phase 9): a batch of seeds run with 1, 2 and N threads gives
-  identical files for every seed. Each run owns its generator, so running seeds in parallel must
-  never change any run's result.
+- **Thread-count invariance** (phase 9): a batch of runs with 1, 2 and N threads (`-threads`)
+  gives identical files for every run. Each run owns its world and generator, so running runs in
+  parallel must never change any run's result.
 - **Not across platforms**: the same seed on macOS and Linux gives different output, by design,
   because the `<random>` distributions differ between standard libraries. Results from different
   platforms are compared statistically (Level 3), never by seed.
@@ -394,6 +394,43 @@ tenancy, and a house keeping its evicted resident. One planted change was equiva
 counted: not closing a run's micro data files, which their destructors close. The first round also
 showed that the end-to-end test's regular expression matched without the last month; it was
 replaced by a script that checks every row.
+
+Phase 9 checks (label `phase9`). Phase 9 runs a launch's `N_SIMS` runs on up to `-threads N`
+threads (default 1). Each run builds its own world and generator, and the only things the runs
+share are read-only input data, the progress stream (behind a lock) and the core indicator files,
+which hold a line per run. Java writes those lines month by month as one run follows another;
+here each run keeps its lines and `CoreIndicatorFiles` writes them in run order when they are
+complete, so the files are the same whatever order the runs end in.
+
+| Check | How | Test |
+|---|---|---|
+| Thread-count invariance | 4 runs of v4.26, 1,000 households, 200 months, every output on, at 1, 2, 4 and 7 threads (more threads than runs): all 79 files identical to the one-thread run's, and the 4 runs differ from each other | `tests/model/model_test.cpp` |
+| The same, through the executable | the isolation config of phase 7 (120 months, every output on) with `N_SIMS = 4` at `-threads 1`, `2` and `4` | `executable_output_independent_of_threads` (`tests/check_thread_invariance.cmake`) |
+| Core indicator lines in run order | runs handed over in reverse order give the same files as in order; a run given twice, or a run missing at the end, is an error | `tests/model/model_test.cpp` |
+| Progress lines | the same lines at 1 and 3 threads, apart from their order, never mixed | `tests/model/model_test.cpp` |
+| Errors | a run that fails inside a worker thread reaches the caller, at 1 and 3 threads; 0 threads is refused | `tests/model/model_test.cpp`, `executable_rejects_zero_threads` |
+| The option | `-threads` takes a whole number of at least 1; the help text is Java's, byte for byte, followed by the lines for `-threads` | `tests/cli/command_line_test.cpp` |
+| No data races | every test under ThreadSanitizer (the `tsan` preset, Linux CI) | all |
+
+Result (2026-12-28): all 80 tests pass in the `ci` build (no warnings), under UBSan, and under
+TSan with no race reported (Linux, arm64, in Docker; CI runs it again on x86-64). At full scale,
+v4.26 with 10,000 households, 2,000 months and 8 runs with transactions and quality-band prices
+recorded gives the same 48 files, byte for byte, at 1, 2, 4 and 8 threads, and each run's main
+output equals a separate process with its seed. Single runs (`run_seeds.py`, `N_SIMS = 1`) are
+unchanged: seeds 1001, 1100 and 1200 of the Level 3 runs, rerun for v4.26, v0 and v4.0, give the
+stored files byte for byte, so the Level 3, Level 5 and Phase 8 results still apply.
+
+The checks were tested with 6 deliberate bugs, and detect all 6: core indicator lines written in
+the order runs end; one generator shared by all runs; a run's error swallowed by its thread; the
+progress stream written without its lock (a data race, which only TSan reports: 2 reports, 2
+failing tests); the last run never started; a run's files named after its thread. The first
+round missed the swallowed error, because the test's missing output folder made the shared core
+indicator files fail before any run started; the test now fails inside a run.
+
+Not checked by any test: that `-threads N` really runs N runs at once. The output cannot show it,
+by design. The timing does: 8 full-length runs take 80 s on 1 thread and 34 s on 8 (Apple M4,
+4 performance and 6 efficiency cores), using 47 and 125 MB at most. Eight separate processes take
+28 s, so threads are not yet as fast as processes; that is for phase 10.
 
 ### Level 5: relational alignment
 
@@ -536,7 +573,7 @@ A phase is done when every check in its row passes.
 
 | Phase | Gate | Standards |
 |---|---|---|
-| 1 Skeleton | Level 0; `-help` output byte-identical to Java; CLI errors match commons-cli | numerical identity (CLI) |
+| 1 Skeleton | Level 0; `-help` output byte-identical to Java (since phase 9, followed by the lines for `-threads`); CLI errors match commons-cli | numerical identity (CLI) |
 | 2 RNG, distributions, utilities, Config | Level 0; Level 1 for Config (all 54 versions), BinnedData, Pdf, PriorityQueue2D; Level 2 for the std and Boost.Math distributions | numerical identity (deterministic parts); distributional equivalence (components) |
 | 3 Data and simple objects | Level 1 for data loaders (demographics, income, wealth, tax bands, reference prices) for v0, v4.0, v4.26; unit tests of House, the payment agreements and the market records and their orderings | numerical identity |
 | 4 Agents | Level 1 for taxes, bank calculations and household decisions given their draws (v0, v4.0, v4.26); Level 2 for the new samplers; unit tests of what happens between agents (buying, letting, selling, inheriting, construction, demographics) | numerical identity; distributional equivalence (components) |
@@ -552,6 +589,8 @@ v0 and v4.0 (122 of 122 EQUIVALENT each, after the desired-balance tolerance was
 models, see Level 3) and Level 5 for v4.26 (60 of 60 EQUIVALENT): phase 7 passes its gate.
 Phase 8 passes: the dashboard runs the C++ model, and its 432 KPIs are EQUIVALENT on Java and C++
 runs for v4.26, v0 and v4.0, after a revision of how CVs are compared (Phase 8 above).
+Phase 9 passes: the output is identical at any number of threads, and TSan reports no race
+(Level 4, phase 9 checks).
 
 ---
 

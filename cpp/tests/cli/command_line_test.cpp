@@ -11,6 +11,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <chrono>
 #include <fstream>
 #include <sstream>
@@ -52,12 +53,40 @@ namespace {
 
 // The fixture file java_help.txt is the exact output of `java housing.Model -help`, captured from
 // the Java model. Comparing byte by byte catches any difference in wording, spacing or line breaks.
-TEST_CASE("help text is byte-identical to the Java model's -help output", "[phase1][cli]") {
+// The C++ help is Java's followed by the lines for -threads, the one option Java lacks (phase 9):
+// commons-cli lists options alphabetically, and -threads comes after Java's last, -outputFolder.
+TEST_CASE("help text is the Java model's -help output byte for byte, then the -threads lines", "[phase1][cli]") {
     std::ifstream file(std::string(HOUSING_TEST_FIXTURE_DIR) + "/java_help.txt", std::ios::binary);
     REQUIRE(file.good()); // stop here if the fixture is missing, rather than comparing with ""
     std::stringstream javaHelp;
     javaHelp << file.rdbuf();
-    CHECK(std::string(helpText()) == javaHelp.str());
+    CHECK(std::string(helpText()) == javaHelp.str() + std::string(housing::cli::kThreadsHelp));
+    // The added lines are laid out as commons-cli lays out Java's: descriptions from column 24,
+    // no line longer than Java's longest
+    std::istringstream lines{std::string(housing::cli::kThreadsHelp)};
+    std::size_t longest = 0;
+    for (std::string line; std::getline(lines, line);) {
+        longest = std::max(longest, line.size());
+        CHECK(line.find_first_not_of(' ', line.starts_with(" -threads") ? 15 : 0) == 23);
+    }
+    CHECK(longest <= 73);
+}
+
+TEST_CASE("threads option takes a whole number of at least 1, by default 1", "[phase9][cli]") {
+    CHECK(parseArgs({}).arguments.threads == 1);
+    CHECK(parseArgs({ "-threads", "8" }).arguments.threads == 8);
+    CHECK(parseArgs({ "-threads", "3", "-threads", "5" }).arguments.threads == 3); // first value, as other options
+    for (const std::string bad : { "0", "-2", "two", "2.5", "4x", "" }) {
+        INFO("value '" << bad << "'");
+        const auto result = parseArgs({ "-threads", bad });
+        CHECK_FALSE(result.ok);
+        CHECK(result.error == "Invalid value for option threads: " + bad + " (a whole number of at least 1)");
+    }
+    const auto missing = parseArgs({ "-threads", "-dev" });
+    CHECK_FALSE(missing.ok);
+    CHECK(missing.error == "Missing argument for option: threads");
+    // -threads is a known option, so it is not taken as -configFile's value
+    CHECK(parseArgs({ "-configFile", "-threads", "2" }).error == "Missing argument for option: configFile");
 }
 
 // With no arguments, Java uses src/main/resources/config.properties and writes to

@@ -1,6 +1,13 @@
 #include "model/model.hpp"
 
+#include <algorithm>
+#include <atomic>
+#include <exception>
+#include <mutex>
 #include <ostream>
+#include <stdexcept>
+#include <thread>
+#include <vector>
 
 #include "housing/household.hpp"
 
@@ -73,22 +80,57 @@ void Simulation::finishRun() {
     microDataRecorder_.finishRun();
 }
 
-void runModel(const config::Config& config, const std::string& outputFolder, std::ostream& progress) {
+void runModel(const config::Config& config, const std::string& outputFolder, std::ostream& progress,
+              std::int32_t threads) {
+    if (threads < 1) throw std::invalid_argument("the number of threads must be at least 1");
     const ModelData data(config);
-    collectors::Recorder recorder(config, outputFolder);
-    recorder.openMultiRunFiles();
-    for (std::int32_t nRun = 1; nRun <= config.N_SIMS; ++nRun) {
+    collectors::CoreIndicatorFiles coreIndicatorFiles(config, outputFolder);
+    std::mutex progressMutex;
+    std::atomic<std::int32_t> nextRun{1};
+    std::atomic<bool> failed{false};
+    std::mutex errorMutex;
+    std::exception_ptr error;
+
+    const auto run = [&](std::int32_t nRun) {
+        collectors::Recorder recorder(config, outputFolder, coreIndicatorFiles);
         recorder.openSingleRunFiles(nRun);
         Simulation simulation(config, data, outputFolder, nRun, simulationSeed(config.SEED, nRun));
         for (std::int32_t t = 0; t <= config.N_STEPS; ++t) {
+            if (failed.load()) return;  // another run failed: stop without finishing this one
             simulation.step(t);
             recorder.writeTimeStampResults(t, simulation.collectors());
-            if (t % 100 == 0) progress << "Simulation: " << nRun << ", time: " << t << '\n' << std::flush;
+            if (t % 100 == 0) {
+                const std::scoped_lock lock(progressMutex);
+                progress << "Simulation: " << nRun << ", time: " << t << '\n' << std::flush;
+            }
         }
-        recorder.finishRun(nRun == config.N_SIMS);
+        recorder.finishRun();
         simulation.finishRun();
+    };
+    // Each worker takes the next run not yet taken, until none is left
+    const auto worker = [&] {
+        for (std::int32_t nRun = nextRun++; nRun <= config.N_SIMS && !failed.load(); nRun = nextRun++) {
+            try {
+                run(nRun);
+            } catch (...) {
+                const std::scoped_lock lock(errorMutex);
+                if (!error) error = std::current_exception();
+                failed = true;
+            }
+        }
+    };
+
+    const std::int32_t workers = std::min(threads, std::max(config.N_SIMS, 1));
+    if (workers == 1) {
+        worker();
+    } else {
+        std::vector<std::thread> pool;
+        pool.reserve(static_cast<std::size_t>(workers));
+        for (std::int32_t i = 0; i < workers; ++i) pool.emplace_back(worker);
+        for (std::thread& thread : pool) thread.join();
     }
-    recorder.finish();
+    if (error) std::rethrow_exception(error);
+    coreIndicatorFiles.finish();
 }
 
 }  // namespace housing::model

@@ -1,23 +1,34 @@
 #include "cli/command_line.hpp"
 
+#include <charconv>
 #include <format>
+#include <string>
 
 namespace housing::cli {
 
 namespace {
 
-// The four options the Java model defines. Java writes them as single-dash names ("-configFile"),
-// so they are matched as whole tokens here.
+// The four options the Java model defines, and -threads. Java writes them as single-dash names
+// ("-configFile"), so they are matched as whole tokens here.
 constexpr std::string_view kConfigFileOption = "-configFile";
 constexpr std::string_view kOutputFolderOption = "-outputFolder";
 constexpr std::string_view kDevOption = "-dev";
 constexpr std::string_view kHelpOption = "-help";
+constexpr std::string_view kThreadsOption = "-threads";
 
-/// True if the token is one of the four options above. Used to decide whether the token after
-/// -configFile/-outputFolder is its value or the next option (commons-cli makes the same decision).
+/// True if the token is one of the options above. Used to decide whether the token after an
+/// option that takes a value is its value or the next option (commons-cli makes the same decision).
 bool isKnownOption(std::string_view token) {
     return token == kConfigFileOption || token == kOutputFolderOption || token == kDevOption ||
-           token == kHelpOption;
+           token == kHelpOption || token == kThreadsOption;
+}
+
+/// The value of -threads: a whole number of at least 1, or 0 if it is not one.
+std::int32_t parseThreads(std::string_view value) {
+    std::int32_t threads = 0;
+    const auto [end, error] = std::from_chars(value.data(), value.data() + value.size(), threads);
+    if (error != std::errc() || end != value.data() + value.size() || threads < 1) return 0;
+    return threads;
 }
 
 } // namespace
@@ -32,13 +43,14 @@ ParseResult parse(const std::vector<std::string>& args, std::chrono::system_cloc
     ParseResult result;
     bool haveConfigFile = false;   // set once a value is taken, so later repeats are ignored
     bool haveOutputFolder = false;
+    bool haveThreads = false;
 
     // Walk through the arguments left to right. Options that take a value consume the next token
     // too (hence ++i below). The first error stops parsing, as in commons-cli.
 
     for (std::size_t i = 0; i < args.size(); ++i) {
         const std::string& token = args[i];
-        if (token == kConfigFileOption || token == kOutputFolderOption) {
+        if (token == kConfigFileOption || token == kOutputFolderOption || token == kThreadsOption) {
             // commons-cli takes the next token as the value unless it is itself a known option
             if (i + 1 >= args.size() || isKnownOption(args[i + 1])) {
                 result.error = "Missing argument for option: " + token.substr(1);
@@ -52,6 +64,13 @@ ParseResult parse(const std::vector<std::string>& args, std::chrono::system_cloc
             } else if (token == kOutputFolderOption && !haveOutputFolder) {
                 result.arguments.outputFolder = value;
                 haveOutputFolder = true;
+            } else if (token == kThreadsOption && !haveThreads) {
+                result.arguments.threads = parseThreads(value);
+                if (result.arguments.threads == 0) {
+                    result.error = "Invalid value for option threads: " + value + " (a whole number of at least 1)";
+                    return result;
+                }
+                haveThreads = true;
             }
         } else if (token == kDevOption) {
             result.arguments.dev = true;
@@ -81,9 +100,10 @@ ParseResult parse(const std::vector<std::string>& args, std::chrono::system_cloc
 }
 
 std::string_view helpText() {
-    // Copied verbatim from the Java model's output (including its "contentinside" typo); checked
-    // against tests/fixtures/java_help.txt, which was captured from `housing.Model -help`.
-    static constexpr std::string_view text =
+    // Copied verbatim from the Java model's output (including its "contentinside" typo), then the
+    // -threads lines; checked against tests/fixtures/java_help.txt, which was captured from
+    // `housing.Model -help`.
+    static const std::string text = std::string(
         "usage: spatial-housing-model\n"
         " -configFile <arg>     Configuration file to be used (address within\n"
         "                       project folder). By default,\n"
@@ -95,7 +115,7 @@ std::string_view helpText() {
         " -outputFolder <arg>   Folder in which to collect all results (address\n"
         "                       within project folder). By default,\n"
         "                       'Results/<current date and time>/' is used. The\n"
-        "                       folder will be created if it does not exist.\n";
+        "                       folder will be created if it does not exist.\n") + std::string(kThreadsHelp);
     return text;
 }
 

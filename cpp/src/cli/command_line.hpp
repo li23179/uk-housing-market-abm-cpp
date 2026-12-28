@@ -1,6 +1,7 @@
 #pragma once
 
 #include <chrono>
+#include <cstdint>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -13,6 +14,10 @@
  *   -outputFolder <arg>  Output folder (default: Results/<current date and time>/)
  *   -dev                 Do not ask before erasing an existing output folder
  *   -help                Print usage information
+ *   -threads <arg>       Number of simulations to run at the same time (C++ only; default 1)
+ *
+ * -threads is the only option Java does not have (phase 9). The help text is Java's with its lines
+ * added where commons-cli would put them (options in alphabetical order).
  *
  * Accepted forms are exactly those Java's commons-cli 1.4 DefaultParser accepts for these options:
  * "-option value" only ("--option" and "-option=value" are rejected), unknown "-x" tokens are
@@ -31,6 +36,7 @@ struct Arguments {
     std::string outputFolder; // always ends with '/'
     bool dev = false;
     bool help = false;
+    std::int32_t threads = 1; // simulations run at the same time; at least 1
 };
 
 struct ParseResult {
@@ -47,7 +53,14 @@ ParseResult parse(const std::vector<std::string>& args, std::chrono::system_cloc
 /// after the seconds.
 std::string defaultOutputFolder(std::chrono::system_clock::time_point now);
 
-/// Usage text, byte-identical to the Java model's commons-cli HelpFormatter output.
+/// The help text's lines for -threads, which Java's does not have.
+inline constexpr std::string_view kThreadsHelp =
+    " -threads <arg>        Number of simulations to run at the same time,\n"
+    "                       each on its own thread (C++ model only). By\n"
+    "                       default 1. Results do not depend on it.\n";
+
+/// Usage text: the Java model's commons-cli HelpFormatter output, byte for byte, with
+/// kThreadsHelp after the last of Java's options.
 std::string_view helpText();
 
 } // namespace housing::cli

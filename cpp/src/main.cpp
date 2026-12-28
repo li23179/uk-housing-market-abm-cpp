@@ -71,7 +71,7 @@ int main(int argc, char* argv[]) {
     try {
         if (!prepareOutputFolder(parsed.arguments)) return kExitOk;
         const housing::config::Config config = housing::config::Config::load(parsed.arguments.configFile);
-        housing::model::runModel(config, parsed.arguments.outputFolder, std::cout);
+        housing::model::runModel(config, parsed.arguments.outputFolder, std::cout, parsed.arguments.threads);
     } catch (const std::exception& e) {
         std::cerr << "housing-model: " << e.what() << '\n';
         return kExitFailure;

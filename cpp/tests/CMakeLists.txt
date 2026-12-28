@@ -51,6 +51,7 @@ add_executable(housing_tests
         collectors/collectors_test.cpp
 
         # Phase 7: main loop                                            [phase7]
+        # Phase 9: parallel seeds (in model_test.cpp, command_line_test.cpp) [phase9]
         model/model_test.cpp)
 target_include_directories(housing_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(housing_tests PRIVATE housing_core Catch2::Catch2WithMain)
@@ -67,7 +68,7 @@ target_compile_definitions(housing_tests PRIVATE
 # tests by name, so one discovery would number them alphabetically. Instead each phase is
 # discovered on its own, in phase order: CTest then numbers and runs the tests phase by phase
 # (alphabetically within a phase). Add a phase here when its first test is written.
-set(HOUSING_TEST_PHASES 1 2 3 4 5 6 7)
+set(HOUSING_TEST_PHASES 1 2 3 4 5 6 7 9)
 
 set(housing_discover_args DISCOVERY_MODE PRE_TEST DISCOVERY_TIMEOUT 30 ADD_TAGS_AS_LABELS)
 set(housing_no_phase_spec "")
@@ -135,6 +136,24 @@ set_tests_properties([=[executable_runs_are_isolated]=] PROPERTIES LABELS phase7
                     "include(\"${housing_run_tests}-${CMAKE_BUILD_TYPE}.cmake\")\n")
         endif()
         set_property(DIRECTORY APPEND PROPERTY TEST_INCLUDE_FILES "${housing_run_tests}.cmake")
+    elseif(phase EQUAL 9)
+        # Phase 9 runs the executable with -threads: the isolation config of phase 7 (120 months,
+        # every output on) with 4 runs at 1, 2 and 4 threads must give identical files
+        set(housing_thread_tests "${CMAKE_CURRENT_BINARY_DIR}/executable_thread_tests")
+        file(GENERATE OUTPUT "${housing_thread_tests}-$<CONFIG>.cmake" CONTENT "
+add_test([=[executable_output_independent_of_threads]=] \"${CMAKE_COMMAND}\" -DMODEL=$<TARGET_FILE:housing-model> -DCONFIG=${housing_isolation_config} -DWORK=${CMAKE_CURRENT_BINARY_DIR}/executable-threads -P \"${CMAKE_CURRENT_SOURCE_DIR}/check_thread_invariance.cmake\")
+set_tests_properties([=[executable_output_independent_of_threads]=] PROPERTIES LABELS phase9)
+add_test([=[executable_rejects_zero_threads]=] \"$<TARGET_FILE:housing-model>\" -threads 0)
+set_tests_properties([=[executable_rejects_zero_threads]=] PROPERTIES LABELS phase9 WILL_FAIL TRUE)
+")
+        if(housing_multi_config)
+            file(WRITE "${housing_thread_tests}.cmake"
+                    "include(\"${housing_thread_tests}-\${CTEST_CONFIGURATION_TYPE}.cmake\")\n")
+        else()
+            file(WRITE "${housing_thread_tests}.cmake"
+                    "include(\"${housing_thread_tests}-${CMAKE_BUILD_TYPE}.cmake\")\n")
+        endif()
+        set_property(DIRECTORY APPEND PROPERTY TEST_INCLUDE_FILES "${housing_thread_tests}.cmake")
     endif()
 endforeach()
 # Any test without a phase tag comes last, so a missing tag never drops a test from the run.

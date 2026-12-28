@@ -51,7 +51,10 @@ sector, the demographics and the run's output files.
 Agents reach the world through an `Environment`: references to the config, the input data, the
 generator, the bank, both markets and the statistics they read. Java uses static fields of `Model`
 for this; passing references instead means two runs share nothing but read-only input data, so
-runs are independent and can later run on separate threads (phase 9).
+runs are independent and can run on separate threads (phase 9): `-threads N` runs up to N of a
+launch's runs at once. The runs share only the read-only input data, the progress stream (behind
+a lock) and the core indicator files, which hold a line per run: each run keeps its lines and
+`CoreIndicatorFiles` writes them in run order, so the files do not depend on the thread count.
 
 ### One month (`Simulation::step`)
 
@@ -228,6 +231,12 @@ the 0.5 SD margin with their whole 90% intervals.
 The same check was used for the code tidy of 2026-12-21: two runs of 1,100 months with every
 output on gave the same 48 files, byte for byte, before and after.
 
+- **Any number of threads:** 4 runs at 1, 2, 4 and 7 threads give the same files, in the test
+  program and through the executable; at full scale, 8 runs of v4.26 at 1, 2, 4 and 8 threads give
+  the same 48 files. ThreadSanitizer reports no race. Six planted bugs (lines out of run order, a
+  shared generator, a swallowed error, an unlocked progress stream, a missing run, files named by
+  thread) are all caught.
+
 Results are not compared across platforms by seed: macOS and Linux standard libraries implement
 the `<random>` distributions differently, so the same seed gives different (but equally valid)
 runs. Across platforms, Level 3 applies.
@@ -264,10 +273,12 @@ a log scale (`scripts/python/cpp_port/dashboard_kpi_equivalence.py`; VERIFICATIO
 | 6 Collectors and output | Level 1, files byte for byte | passed |
 | 7 Main loop | Level 3, Level 4, Level 5 | passed |
 | 8 Backend switch | dashboard (local mode) on the C++ model; its KPIs EQUIVALENT | passed |
-| 9 Parallel seeds | Level 4 with 1, 2 and N threads; TSan clean | to do |
+| 9 Parallel seeds | Level 4 with 1, 2 and N threads; TSan clean | passed |
 | 10 Optimisation | Levels 3 and 5 again after each optimisation | to do |
 
 Before any optimisation the C++ model is 1.2 to 1.6 times faster than Java for 1,000 to 20,000
 households over 2,000 months and uses a fifth to a tenth of the memory; at 50,000 households its
 run time grows faster with population than Java's and the two are level, which is the first target
-for phase 10 (`scripts/python/cpp_port/benchmark_population.py`).
+for phase 10 (`scripts/python/cpp_port/benchmark_population.py`). With `-threads 8`, 8 full runs
+take 34 s instead of 80 s; 8 separate processes take 28 s, so threads in one process are the
+second target.

@@ -342,8 +342,8 @@ void replay(const std::string& version, MismatchLog& log, Differences& differenc
             const std::filesystem::path& folder) {
     const Inputs in(version);
     const std::string prefix = folder.generic_string() + "/";
-    Recorder recorder(in.config, prefix);
-    recorder.openMultiRunFiles();
+    CoreIndicatorFiles coreIndicatorFiles(in.config, prefix);
+    Recorder recorder(in.config, prefix, coreIndicatorFiles);
     std::unique_ptr<Run> run;
     std::int32_t nextHouseholdId = 1;
     std::int32_t nextHouseId = 1;
@@ -513,11 +513,11 @@ void replay(const std::string& version, MismatchLog& log, Differences& differenc
                           name + ": C++ " + std::to_string(actual.size()) + " elements, Java " + std::to_string(n));
             }
         } else if (op == "finishRun") {
-            recorder.finishRun(field(parts, "last") == "1");
+            recorder.finishRun();  // Java's "last" flag: CoreIndicatorFiles puts line breaks between runs
             run->transactionRecorder.finishRun();
             run->microDataRecorder.finishRun();
         } else if (op == "finish") {
-            recorder.finish();
+            coreIndicatorFiles.finish();
         } else {
             FAIL("unknown op " << op);
         }

@@ -1,5 +1,6 @@
 #include "collectors/recorder.hpp"
 
+#include <stdexcept>
 #include <utility>
 
 #include "collectors/core_indicators.hpp"
@@ -14,24 +15,59 @@ namespace housing::collectors {
 namespace {
 
 /// Core indicator file names, in the order Java writes them.
-constexpr std::array<const char*, Recorder::kCoreIndicators> kCoreIndicatorNames = {
+constexpr std::array<const char*, kCoreIndicators> kCoreIndicatorNames = {
     "ooLTV",          "ooLTI",          "btlLTV",       "creditGrowth",     "debtToIncome",
     "ooDebtToIncome", "mortgageApprovals", "housingTransactions", "advancesToFTB", "advancesToBTL",
     "advancesToHM",   "housePriceGrowth", "priceToIncome", "rentalYield",   "interestRateSpread"};
 
 }  // namespace
 
-Recorder::Recorder(const config::Config& config, std::string outputFolder)
-    : config_(&config), outputFolder_(std::move(outputFolder)) {}
-
-void Recorder::openMultiRunFiles() {
-    if (!config_->recordCoreIndicators) return;
+CoreIndicatorFiles::CoreIndicatorFiles(const config::Config& config, const std::string& outputFolder)
+    : enabled_(config.recordCoreIndicators) {
+    if (!enabled_) return;
     for (std::size_t i = 0; i < kCoreIndicators; ++i) {
-        coreIndicatorFiles_[i] = openOutputFile(outputFolder_ + "coreIndicator-" + kCoreIndicatorNames[i] + ".csv");
+        files_[i] = openOutputFile(outputFolder + "coreIndicator-" + kCoreIndicatorNames[i] + ".csv");
     }
 }
 
+void CoreIndicatorFiles::addRun(std::int32_t nRun, RunLines lines) {
+    if (!enabled_) return;
+    const std::scoped_lock lock(mutex_);
+    if (nRun < nextRun_ || waiting_.contains(nRun)) {
+        throw std::logic_error("core indicator lines of run " + std::to_string(nRun) + " given twice");
+    }
+    waiting_.emplace(nRun, std::move(lines));
+    // Write every run whose earlier runs are all written
+    for (auto it = waiting_.find(nextRun_); it != waiting_.end(); it = waiting_.find(nextRun_)) {
+        write(it->second);
+        waiting_.erase(it);
+        ++nextRun_;
+    }
+}
+
+void CoreIndicatorFiles::write(const RunLines& lines) {
+    for (std::size_t i = 0; i < kCoreIndicators; ++i) {
+        // A line break between runs, none after the last (Java: after every run but the last)
+        if (nextRun_ > 1) files_[i] << '\n';
+        files_[i] << lines[i];
+    }
+}
+
+void CoreIndicatorFiles::finish() {
+    if (!enabled_) return;
+    const std::scoped_lock lock(mutex_);
+    if (!waiting_.empty()) {
+        throw std::logic_error("core indicator lines of run " + std::to_string(nextRun_) + " missing");
+    }
+    for (auto& file : files_) file.close();
+}
+
+Recorder::Recorder(const config::Config& config, std::string outputFolder, CoreIndicatorFiles& coreIndicatorFiles)
+    : config_(&config), outputFolder_(std::move(outputFolder)), coreIndicatorFiles_(&coreIndicatorFiles) {}
+
 void Recorder::openSingleRunFiles(std::int32_t nRun) {
+    nRun_ = nRun;
+    for (auto& line : coreIndicatorLines_) line.clear();
     const std::string run = std::to_string(nRun);
     outfile_ = openOutputFile(outputFolder_ + "Output-run" + run + ".csv");
     outfile_ << "Model time; "
@@ -94,8 +130,8 @@ void Recorder::writeTimeStampResults(std::int32_t time, const RunCollectors& c) 
             formatFixed(core.getAvStockRentalYield(), 4),
             formatFixed(core.getInterestRateSpread(), 4)};
         for (std::size_t i = 0; i < kCoreIndicators; ++i) {
-            if (time > 0) coreIndicatorFiles_[i] << "; ";
-            coreIndicatorFiles_[i] << values[i];
+            if (time > 0) coreIndicatorLines_[i] += "; ";
+            coreIndicatorLines_[i] += values[i];
         }
     }
 
@@ -178,17 +214,10 @@ void Recorder::writeTimeStampResults(std::int32_t time, const RunCollectors& c) 
     }
 }
 
-void Recorder::finishRun(bool lastRun) {
-    if (config_->recordCoreIndicators && !lastRun) {
-        for (auto& file : coreIndicatorFiles_) file << '\n';
-    }
+void Recorder::finishRun() {
     outfile_.close();
     if (config_->recordQualityBandPrice) qualityBandPriceFile_.close();
-}
-
-void Recorder::finish() {
-    if (!config_->recordCoreIndicators) return;
-    for (auto& file : coreIndicatorFiles_) file.close();
+    if (config_->recordCoreIndicators) coreIndicatorFiles_->addRun(nRun_, std::move(coreIndicatorLines_));
 }
 
 }  // namespace housing::collectors

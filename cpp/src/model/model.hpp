@@ -137,6 +137,13 @@ private:
 /// config.N_STEPS (inclusive, as Java), each with its output in outputFolder (a prefix of every
 /// file name, ending with a separator). Progress lines ("Simulation: 1, time: 0", every 100
 /// months) go to progress.
-void runModel(const config::Config& config, const std::string& outputFolder, std::ostream& progress);
+///
+/// Up to `threads` runs (at least 1) run at the same time, each on its own thread; Java runs one
+/// after the other. The output files do not depend on the number of threads: each run has its own
+/// world and generator, and the core indicator files get their lines in run order. Only the order
+/// of the progress lines does. If a run throws, the runs not yet started are not started, the
+/// others stop at their next month, and the first exception is rethrown.
+void runModel(const config::Config& config, const std::string& outputFolder, std::ostream& progress,
+              std::int32_t threads = 1);
 
 }  // namespace housing::model

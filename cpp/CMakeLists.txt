@@ -124,7 +124,8 @@ add_library(housing_core
     src/model/model.cpp
 )
 target_include_directories(housing_core PUBLIC src)
-target_link_libraries(housing_core PUBLIC housing_options housing_boost_math)
+find_package(Threads REQUIRED)
+target_link_libraries(housing_core PUBLIC housing_options housing_boost_math Threads::Threads)
 
 add_executable(housing-model src/main.cpp)
 target_link_libraries(housing-model PRIVATE housing_core)

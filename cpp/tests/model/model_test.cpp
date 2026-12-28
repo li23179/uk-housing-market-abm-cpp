@@ -1,5 +1,6 @@
 // The main loop (src/model): Level 4 of VERIFICATION.md, the C++ model against itself, and the
-// consistency of the world it steps. Agreement with Java is Level 3 (statistical, whole runs:
+// consistency of the world it steps. Phase 9 adds runs on several threads: the output must not
+// depend on the number of threads. Agreement with Java is Level 3 (statistical, whole runs:
 // scripts/python/cpp_port/run_seeds.py and stat_equivalence.py), not tested here.
 
 #include <catch2/catch_test_macros.hpp>
@@ -11,11 +12,13 @@
 #include <iterator>
 #include <set>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
 #include "housing/house.hpp"
 #include "housing/household.hpp"
+#include "collectors/recorder.hpp"
 #include "model/model.hpp"
 #include "support/agent_world.hpp"
 
@@ -75,9 +78,9 @@ std::set<std::string> fileNames(const fs::path& folder) {
     return names;
 }
 
-void runQuietly(const config::Config& config, const TempFolder& folder) {
+void runQuietly(const config::Config& config, const TempFolder& folder, std::int32_t threads = 1) {
     std::ostringstream progress;
-    runModel(config, folder.prefix(), progress);
+    runModel(config, folder.prefix(), progress, threads);
 }
 
 /// The n-th line (from 0) of a core indicator file, which has one line per run and no header.
@@ -207,4 +210,110 @@ TEST_CASE("every month leaves a consistent world: owners, residents, records and
     CHECK(run.housingMarketStats().getnSales() > 0);
     CHECK(run.rentalMarketStats().getnSales() > 0);
     CHECK(run.creditSupply().getnStockMortgages() > 0);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Phase 9: runs on several threads (Level 4, thread-count invariance)
+// ---------------------------------------------------------------------------------------------
+
+TEST_CASE("Level 4: the output files do not depend on the number of threads", "[phase9][model]") {
+    // 4 runs with every output on; 1 thread is the reference, 7 is more threads than runs
+    config::Config config = smallConfig(200, 4, 21);
+    config.TARGET_POPULATION = 1000;
+    TempFolder reference("threads-1");
+    runQuietly(config, reference, 1);
+    const std::set<std::string> names = fileNames(reference.path);
+    // Per run: Output, QualityBandPrice, 2 transaction files, NBidUpFrequency and 11 micro data
+    // files (opened, but empty before month 996); and 15 core indicator files with a line per run
+    REQUIRE(names.size() == 4 * 16 + 15);
+    std::set<std::string> distinctRuns;
+    for (std::int32_t n = 1; n <= 4; ++n) distinctRuns.insert(readFile(reference.path / ("Output-run" + std::to_string(n) + ".csv")));
+    CHECK(distinctRuns.size() == 4);  // the runs differ, so a run written under another's name is caught
+
+    for (const std::int32_t threads : {2, 4, 7}) {
+        INFO(threads << " threads");
+        TempFolder parallel("threads-" + std::to_string(threads));
+        runQuietly(config, parallel, threads);
+        CHECK(fileNames(parallel.path) == names);
+        for (const std::string& name : names) {
+            INFO("file " << name);
+            CHECK(readFile(parallel.path / name) == readFile(reference.path / name));
+        }
+    }
+}
+
+TEST_CASE("Level 4: progress lines are the same at any number of threads, apart from their order", "[phase9][model]") {
+    config::Config config = smallConfig(200, 3, 5);
+    config.TARGET_POPULATION = 500;
+    const auto progressLines = [&config](std::int32_t threads) {
+        TempFolder folder("progress-" + std::to_string(threads));
+        std::ostringstream progress;
+        runModel(config, folder.prefix(), progress, threads);
+        std::istringstream in(progress.str());
+        std::vector<std::string> lines;
+        for (std::string l; std::getline(in, l);) lines.push_back(l);
+        return lines;
+    };
+    const std::vector<std::string> sequential = progressLines(1);
+    CHECK(sequential.front() == "Simulation: 1, time: 0");
+    CHECK(sequential.size() == 3 * 3);  // months 0, 100 and 200 of each run
+    std::vector<std::string> parallel = progressLines(3);
+    // Whole lines only: lines written by different threads are never mixed
+    std::ranges::sort(parallel);
+    std::vector<std::string> sorted = sequential;
+    std::ranges::sort(sorted);
+    CHECK(parallel == sorted);
+}
+
+TEST_CASE("core indicator lines are written in run order, whatever order the runs end in", "[phase9][collectors]") {
+    config::Config config = test::versionConfig("v4.26");
+    config.recordCoreIndicators = true;
+    const auto lines = [](const std::string& tag) {
+        collectors::CoreIndicatorFiles::RunLines l;
+        for (std::size_t i = 0; i < l.size(); ++i) l[i] = tag + "-" + std::to_string(i);
+        return l;
+    };
+    TempFolder inOrder("core-in-order");
+    TempFolder reversed("core-reversed");
+    {
+        collectors::CoreIndicatorFiles files(config, inOrder.prefix());
+        for (std::int32_t n = 1; n <= 3; ++n) files.addRun(n, lines("r" + std::to_string(n)));
+        files.finish();
+    }
+    {
+        collectors::CoreIndicatorFiles files(config, reversed.prefix());
+        for (std::int32_t n = 3; n >= 1; --n) files.addRun(n, lines("r" + std::to_string(n)));
+        files.finish();
+    }
+    // A line per run, runs in order, no line break after the last (as Java's)
+    CHECK(readFile(inOrder.path / "coreIndicator-ooLTV.csv") == "r1-0\nr2-0\nr3-0");
+    CHECK(readFile(inOrder.path / "coreIndicator-interestRateSpread.csv") == "r1-14\nr2-14\nr3-14");
+    for (const std::string& name : fileNames(inOrder.path)) {
+        INFO("file " << name);
+        CHECK(readFile(reversed.path / name) == readFile(inOrder.path / name));
+    }
+
+    TempFolder broken("core-broken");
+    collectors::CoreIndicatorFiles files(config, broken.prefix());
+    files.addRun(2, lines("r2"));
+    CHECK_THROWS_AS(files.addRun(2, lines("again")), std::logic_error);  // a run given twice
+    CHECK_THROWS_AS(files.finish(), std::logic_error);                    // run 1 never came
+}
+
+TEST_CASE("a failing run's error reaches the caller, at any number of threads", "[phase9][model]") {
+    config::Config config = smallConfig(50, 4);
+    config.TARGET_POPULATION = 200;
+    // An output folder that does not exist: opening each run's files fails, inside the run (no
+    // core indicator files, which are opened before the runs start)
+    config.recordCoreIndicators = false;
+    const std::string missing = (fs::temp_directory_path() / "housing-model-test-no-such-folder" / "x").generic_string() + "/";
+    fs::remove_all(fs::temp_directory_path() / "housing-model-test-no-such-folder");
+    for (const std::int32_t threads : {1, 3}) {
+        INFO(threads << " threads");
+        std::ostringstream progress;
+        CHECK_THROWS(runModel(config, missing, progress, threads));
+    }
+    std::ostringstream progress;
+    TempFolder folder("bad-threads");
+    CHECK_THROWS_AS(runModel(config, folder.prefix(), progress, 0), std::invalid_argument);
 }
