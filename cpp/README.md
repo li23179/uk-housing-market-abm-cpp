@@ -5,12 +5,11 @@ reads the same configs and writes the same files as Java. It aims for the same m
 checked statistically, not for the same numbers bit for bit (it uses a different random number
 generator).
 
-**Status.** Phases 0–9 are done. Over 200 runs per side, 122 of 122 output metrics are equivalent
+**Status.** All phases, 0–10, are done. Over 200 runs per side, 122 of 122 output metrics are equivalent
 to Java's for each of v4.26, v0 and v4.0. Four policy experiments move the 15 core indicators by
 equivalent amounts in both models, and all 432 dashboard KPIs are equivalent. The dashboard can run
 it in place of Java, and `-threads N` runs a launch's simulations in parallel. Phase 10
-(optimisation) is in progress: single runs are now about 1.5× faster than at phase 9, with
-byte-identical output.
+(optimisation) made single runs about 1.5× faster than at phase 9, with byte-identical output.
 
 | Document | What it covers |
 |---|---|

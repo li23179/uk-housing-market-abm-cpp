@@ -10,8 +10,8 @@ This repository holds two implementations of the same model:
 - **Java** ([`src/main/java`](src/main/java)): the reference model, with the dashboard, the
   Windows app and the calibrated input data.
 - **C++** ([`cpp/`](cpp)): a C++20 port. It was 1.2–1.6× faster than Java per run up to 20,000
-  households before its current optimisation phase, uses about a tenth of Java's memory, and can
-  run a launch's simulations on several threads. Its outputs are statistically equivalent to Java's (122 of 122
+  households before optimisation, and phase 10 made it about 1.5× faster again (10,000 households).
+  It uses about a tenth of Java's memory and can run a launch's simulations on several threads. Its outputs are statistically equivalent to Java's (122 of 122
   metrics on three versions, and the same responses to policy changes), and the dashboard can run
   it in place of Java. See [cpp/README.md](cpp/README.md).
 

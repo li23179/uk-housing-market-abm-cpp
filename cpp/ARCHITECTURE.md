@@ -309,7 +309,7 @@ a log scale (`scripts/python/cpp_port/dashboard_kpi_equivalence.py`; VERIFICATIO
 | 7 Main loop | Level 3, Level 4, Level 5 | passed |
 | 8 Backend switch | dashboard (local mode) on the C++ model; its KPIs EQUIVALENT | passed |
 | 9 Parallel seeds | Level 4 with 1, 2 and N threads; TSan clean | passed |
-| 10 Optimisation | output byte-identical to phase 9 (`same_output.py`), so Levels 3 and 5 carry over; otherwise Levels 3 and 5 again | in progress |
+| 10 Optimisation | output byte-identical to phase 9 (`same_output.py`), so Levels 3 and 5 carry over; otherwise Levels 3 and 5 again | passed |
 
 Before any optimisation the C++ model is 1.2 to 1.6 times faster than Java for 1,000 to 20,000
 households over 2,000 months and uses a fifth to a tenth of the memory; at 50,000 households its
@@ -318,9 +318,11 @@ for phase 10 (`scripts/python/cpp_port/benchmark_population.py`). With `-threads
 take 34 s instead of 80 s; 8 separate processes take 28 s, so threads in one process are the
 second target.
 
-Phase 10 so far (faster deaths and market clearing, no `dynamic_cast` on payment agreements,
+Phase 10 (faster deaths and market clearing, no `dynamic_cast` on payment agreements,
 link-time optimisation, a sorted vector for each household's payments) leaves every output file
 byte-identical and makes 8 full runs take about 52 s on 1 thread (77.7 s for the phase 9 build on the
 same machine), about 20.5 s on 8 threads and about 17.4 s as 8 processes. Threads still trail
 processes: the profile shows no lock contention but about 20% more CPU time, from the runs
-sharing one heap.
+sharing one heap. Phase 10 also split the code into layers (above). It closed with these gains;
+the 50,000-household scaling and the gap between threads and processes are left for later
+(VERIFICATION.md, Phase 10).

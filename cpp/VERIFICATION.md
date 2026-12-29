@@ -543,6 +543,50 @@ C++, with CIs that exclude 0. These are three measures of the same credit flow, 
 small difference, not three. Report and plots: [figures/dashboard-kpis](figures/dashboard-kpis) (the
 first result in each version's `linear-cv/`).
 
+### Phase 10: optimisation leaves the output unchanged
+
+Phase 10 makes the model faster without changing what it computes. Rerunning Level 3 and Level 5
+after every change would take hours each time, so each change must instead leave every output file
+byte-identical to the phase 9 build. Identical files cannot change a statistical result, so
+Levels 3 and 5, the Phase 8 KPIs and the calibration's validation loss all still apply. A future
+change that cannot keep the output identical (for example one that reorders floating-point sums)
+must pass Level 3 and Level 5 again instead.
+
+```bash
+python3 -m scripts.python.cpp_port.same_output --reference <phase 9 housing-model> --work tmp/same-output
+```
+
+Each of v0, v4.0 and v4.26 runs with seeds 1 to 4 for 2,000 months on both builds, with its own
+config and data and every `record*` flag on (transactions from month 0, micro data from month
+996). Every file the two runs write is compared byte for byte, and the first difference is
+reported with its file, line and both lines.
+
+The changes it covers: faster deaths (one pass that compacts the household list instead of
+erasing each death from the middle) and market clearing (each round sorts only the offers it
+matched into queue order, instead of walking every offer on the market), a kind field on payment
+agreements in place of `dynamic_cast`, link-time optimisation, a sorted vector for each
+household's payments in place of a map, the split into layers (ARCHITECTURE.md, Layers), and the
+removal of unused code with shorter comments.
+
+Result (2026-12-29): **12 of 12 runs identical** to the phase 9 build, after each change and again
+on the final code; all 81 tests pass, including the layer check. The check was tested with two
+planted faults, both detected: one digit changed in the last month of the main output (reported
+with the line), and an output file missing. The layer check detects 3 planted includes that go
+against the layers.
+
+Speed (Apple M4; v4.26, 10,000 households, 8 runs of 2,000 months; medians of 3 on the same machine):
+
+| | phase 9 | phase 10 |
+|---|---|---|
+| 1 thread | 77.7 s | 52.1 s |
+| 8 threads | 26.9 s | 20.5 s |
+| 8 processes | 23.4 s | 17.4 s |
+
+Left for later: the run time at 50,000 households was not measured again, and threads still trail
+processes. The profile shows no lock contention but about 20% more CPU time on threads, from the
+runs sharing one heap. Next steps, if wanted: one process per seed, a flatter data layout
+(indices in place of pointers), and profile-guided optimisation.
+
 ### Every input-data version: a smoke test
 
 Levels 1 and 3 check the C++ against Java on three versions, v0, v4.0 and v4.26. These are enough
@@ -582,7 +626,7 @@ A phase is done when every check in its row passes.
 | 7 Main loop | **Level 3 against Java, 200 runs per side, every metric EQUIVALENT**; Level 4 repeatability and run isolation; Level 5 | distributional equivalence (whole model); numerical identity within C++; relational alignment |
 | 8 Backend switch | the dashboard runs the C++ model (local mode); its KPIs pass the Level 3 test (Phase 8 above) | distributional equivalence |
 | 9 Parallel seeds | Level 4 thread-count invariance; TSan clean | numerical identity within C++ |
-| 10 Optimisation | Level 3 and Level 5 again; the calibration's validation loss within its seed-to-seed noise | distributional equivalence; relational alignment |
+| 10 Optimisation | every output file byte-identical to the phase 9 build (`same_output.py`, Phase 10 above), which carries over Levels 3 and 5, the Phase 8 KPIs and the calibration's validation loss; a change that cannot keep the output identical needs Level 3 and Level 5 again, and the validation loss within its seed-to-seed noise | numerical identity within C++ (or distributional equivalence; relational alignment) |
 
 Current status: phases 1 to 6 pass their gates. Phase 7 passes Level 4 and Level 3 for v4.26,
 v0 and v4.0 (122 of 122 EQUIVALENT each, after the desired-balance tolerance was added to both
@@ -590,7 +634,8 @@ models, see Level 3) and Level 5 for v4.26 (60 of 60 EQUIVALENT): phase 7 passes
 Phase 8 passes: the dashboard runs the C++ model, and its 432 KPIs are EQUIVALENT on Java and C++
 runs for v4.26, v0 and v4.0, after a revision of how CVs are compared (Phase 8 above).
 Phase 9 passes: the output is identical at any number of threads, and TSan reports no race
-(Level 4, phase 9 checks).
+(Level 4, phase 9 checks). Phase 10 passes: every output file is byte-identical to the phase 9
+build's (Phase 10 above).
 
 ---
 
