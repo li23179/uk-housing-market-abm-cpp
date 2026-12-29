@@ -81,24 +81,34 @@ void Demographics::updateDeathProbabilities() {
 }
 
 void Demographics::implementDeaths() {
-    for (std::size_t index = 0; index < households_->size();) {
-        const std::size_t i = ageBand((*households_)[index]->getAge());
+    // One pass that moves each survivor down over the dead, rather than erasing each death from
+    // the middle of the vector, which made the deaths quadratic in the population. While the pass
+    // runs, the population is the survivors so far, [0, kept), then the households not visited
+    // yet, (read, end): Java's list after iterator.remove(). An heir is drawn by its index in that
+    // sequence, so the same draws pick the same heirs as erasing would.
+    std::vector<std::unique_ptr<Household>>& households = *households_;
+    const std::size_t n = households.size();
+    std::size_t kept = 0;
+    for (std::size_t read = 0; read < n; ++read) {
+        const std::size_t i = ageBand(households[read]->getAge());
         if (utilities::uniform01(env_->rng) >= deathProbabilities_[i]) {
-            ++index;
+            if (kept != read) households[kept] = std::move(households[read]);
+            ++kept;
             continue;
         }
         // Dies: leaves the population, and a random survivor inherits everything
-        std::unique_ptr<Household> deceased = std::move((*households_)[index]);
-        households_->erase(households_->begin() + static_cast<std::ptrdiff_t>(index));
-        if (households_->empty()) throw std::logic_error("Demographics: the last household died with no heir");
-        const auto heir = std::uniform_int_distribution<std::size_t>(0, households_->size() - 1)(env_->rng);
-        deceased->transferAllWealthTo(*(*households_)[heir]);
+        const std::unique_ptr<Household> deceased = std::move(households[read]);
+        const std::size_t alive = kept + (n - read - 1);
+        if (alive == 0) throw std::logic_error("Demographics: the last household died with no heir");
+        const auto heir = std::uniform_int_distribution<std::size_t>(0, alive - 1)(env_->rng);
+        deceased->transferAllWealthTo(heir < kept ? *households[heir] : *households[read + 1 + (heir - kept)]);
         // One death fewer to go in this band, so it does not lose more than its surplus (which tends to
         // leave a slight overpopulation)
         ++birthsAndDeaths_[i];
         --householdsPerAgeBand_[i];
         deathProbabilities_[i] = -static_cast<double>(birthsAndDeaths_[i]) / householdsPerAgeBand_[i];
     }
+    households.resize(kept);
 }
 
 }  // namespace housing

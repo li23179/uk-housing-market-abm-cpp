@@ -14,7 +14,15 @@ class MortgageAgreement;
 
 class PaymentAgreement {
 public:
+    /// Which agreement this is, so the hot paths can tell a mortgage from a tenancy without a
+    /// dynamic_cast (asMortgage, asRental below).
+    enum class Kind : std::uint8_t { plain, mortgage, rental };
+
+    PaymentAgreement() = default;
     virtual ~PaymentAgreement() = default;
+
+    /// Which agreement this is.
+    [[nodiscard]] Kind kind() const noexcept { return kind_; }
 
     /// Record one monthly payment: the amount due, or 0 once no payments are left.
     virtual double makeMonthlyPayment();
@@ -24,6 +32,12 @@ public:
 
     std::int32_t nPayments = 0;     ///< payments left
     double monthlyPayment = 0.0;  ///< amount of each payment
+
+protected:
+    explicit PaymentAgreement(Kind kind) noexcept : kind_(kind) {}
+
+private:
+    Kind kind_ = Kind::plain;
 };
 
 /// The party a mortgage is owed to. Java calls Model.bank.endMortgageContract when a mortgage is
@@ -40,7 +54,10 @@ public:
     /// Java: MortgageAgreement(borrower, isBuyToLet), with isFirstTimeBuyer = !isBuyToLet &&
     /// borrower.isFirstTimeBuyer(). The borrower's status is passed in directly.
     MortgageAgreement(MortgageLender& lender, bool iisBuyToLet, bool borrowerIsFirstTimeBuyer) noexcept
-        : isBuyToLet(iisBuyToLet), isFirstTimeBuyer(!iisBuyToLet && borrowerIsFirstTimeBuyer), lender_(&lender) {}
+        : PaymentAgreement(Kind::mortgage),
+          isBuyToLet(iisBuyToLet),
+          isFirstTimeBuyer(!iisBuyToLet && borrowerIsFirstTimeBuyer),
+          lender_(&lender) {}
 
     /// Record one monthly payment: interest is added to the principal and the payment taken off.
     /// The last payment also pays off whatever principal is left (close to zero for a repayment
@@ -76,10 +93,33 @@ private:
 /// contracts).
 class RentalAgreement : public PaymentAgreement {
 public:
+    RentalAgreement() noexcept : PaymentAgreement(Kind::rental) {}
+
     /// Tell the landlord, if any, to recompute its rental income (after the final payment).
     void invalidateLandlordRentalIncome() const;
 
     Household* landlord = nullptr;  ///< null once the landlord has dropped the tenancy
 };
+
+/// The agreement as a mortgage, or null if it is not one (dynamic_cast, by the stored kind).
+[[nodiscard]] inline MortgageAgreement* asMortgage(PaymentAgreement* agreement) noexcept {
+    return agreement != nullptr && agreement->kind() == PaymentAgreement::Kind::mortgage
+               ? static_cast<MortgageAgreement*>(agreement)
+               : nullptr;
+}
+/// As above, read-only.
+[[nodiscard]] inline const MortgageAgreement* asMortgage(const PaymentAgreement* agreement) noexcept {
+    return asMortgage(const_cast<PaymentAgreement*>(agreement));
+}
+/// The agreement as a tenancy, or null if it is not one (dynamic_cast, by the stored kind).
+[[nodiscard]] inline RentalAgreement* asRental(PaymentAgreement* agreement) noexcept {
+    return agreement != nullptr && agreement->kind() == PaymentAgreement::Kind::rental
+               ? static_cast<RentalAgreement*>(agreement)
+               : nullptr;
+}
+/// As above, read-only.
+[[nodiscard]] inline const RentalAgreement* asRental(const PaymentAgreement* agreement) noexcept {
+    return asRental(const_cast<PaymentAgreement*>(agreement));
+}
 
 }  // namespace housing

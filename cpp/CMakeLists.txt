@@ -130,6 +130,20 @@ target_link_libraries(housing_core PUBLIC housing_options housing_boost_math Thr
 add_executable(housing-model src/main.cpp)
 target_link_libraries(housing-model PRIVATE housing_core)
 
+# Link-time optimisation in Release builds: lets the compiler inline across source files (the hot
+# getters and the market records' comparators). It does not change floating-point results; the
+# output stays byte-identical (checked with scripts/python/cpp_port/same_output.py).
+option(HOUSING_LTO "Use link-time optimisation in Release builds" ON)
+if(HOUSING_LTO)
+    include(CheckIPOSupported)
+    check_ipo_supported(RESULT _housing_ipo_supported OUTPUT _housing_ipo_error LANGUAGES CXX)
+    if(_housing_ipo_supported)
+        set_target_properties(housing_core housing-model PROPERTIES INTERPROCEDURAL_OPTIMIZATION_RELEASE ON)
+    else()
+        message(WARNING "HOUSING_LTO: link-time optimisation is not supported here: ${_housing_ipo_error}")
+    endif()
+endif()
+
 #--------------------------------------------------------------------------------------------------
 # Tests
 #--------------------------------------------------------------------------------------------------

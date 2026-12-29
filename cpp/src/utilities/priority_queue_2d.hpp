@@ -119,6 +119,9 @@ public:
         removeFromUncovered(element);
     }
 
+    /// True if a comes before b in the XY order (the order of iterator() and begin()).
+    [[nodiscard]] bool xyBefore(const E& a, const E& b) const { return xySortedElements_.key_comp()(a, b); }
+
     /// Number of elements.
     [[nodiscard]] std::int32_t size() const noexcept { return static_cast<std::int32_t>(xySortedElements_.size()); }
 

@@ -128,12 +128,17 @@ protected:
 private:
     /// Clearing step 1: match every remaining bid with its best affordable offer (not its own house).
     void matchBidsWithOffers();
-    /// Clearing step 2: sell every offer with matches. Several bids: bid the price up by a random
-    /// number of BIDUP steps, then a random bid at or above it wins (or the highest bid, at its own
-    /// price). Losing bids go back for the next round.
+    /// Clearing step 2: sell every offer with matches, in the price-quality queue's order. Several
+    /// bids: bid the price up by a random number of BIDUP steps, then a random bid at or above it
+    /// wins (or the highest bid, at its own price). Losing bids go back for the next round.
+    ///
+    /// Java walks the whole queue to find the offers with matches; here step 1 lists them, and
+    /// they are sorted into the queue's order, so a round costs the matched offers rather than
+    /// every offer on the market (most have none). The order, and so every draw, is the same:
+    /// selling an offer never adds, removes or reprices another offer of the same market.
     void clearMatches();
-    /// Take a sold offer out of every queue (the price-quality queue through the clearing's iterator).
-    void removeOfferFromQueues(OfferQueue::Iter& record, HouseOfferRecord& offer);
+    /// Take a sold offer out of every queue.
+    void removeOfferFromQueues(HouseOfferRecord& offer);
     /// Count a transaction's bid-ups in nBidUpFrequency (the last bin takes 20 or more).
     void addNBidUps(std::int32_t nBidUps);
 
@@ -151,6 +156,8 @@ private:
     std::deque<HouseBidderRecord> bidRecords_;
     /// The bids still looking for a house, in Java's order.
     std::vector<HouseBidderRecord*> bids_;
+    /// The offers matched in this round's step 1, each once.
+    std::vector<HouseOfferRecord*> matchedOffers_;
     std::array<std::int32_t, kBidUpBins> nBidUpFrequency_{};
 };
 

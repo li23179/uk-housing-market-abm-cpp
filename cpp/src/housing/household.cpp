@@ -62,7 +62,7 @@ void Household::step() {
             // Neither owner nor resident: debt left after selling a house for less than its mortgage
             std::cout << "Unpaid debt for house not currently owned at t=" << env_->time << " by BTL "
                       << (behaviour_.isPropertyInvestor() ? "true" : "false") << '\n';
-            auto* mortgage = dynamic_cast<MortgageAgreement*>(it->second.get());
+            auto* mortgage = asMortgage(it->second.get());
             if (mortgage == nullptr) throw std::logic_error("Household::step: a tenancy for a house it does not live in");
             bankBalance_ -= mortgage->payoff(bankBalance_);
             if (mortgage->nPayments == 0 && mortgage->principal == 0.0) {
@@ -95,9 +95,9 @@ void Household::step() {
 
 void Household::recordHousingCashFlows() const {
     for (const auto& [house, payment] : housePayments_) {
-        if (dynamic_cast<const RentalAgreement*>(payment.get()) != nullptr) {
+        if (asRental(payment.get()) != nullptr) {
             env_->householdStats.addRentalCashOutflow(payment->nextPayment());
-        } else if (const auto* mortgage = dynamic_cast<const MortgageAgreement*>(payment.get());
+        } else if (const auto* mortgage = asMortgage(payment.get());
                    mortgage != nullptr && house->owner == this && payment->nextPayment() > 0.0) {
             const double interestPayment = mortgage->principal * mortgage->monthlyInterestRate;
             const double principalPayment = mortgage->nPayments == 1
@@ -114,7 +114,7 @@ double Household::getMonthlyDisposableIncome() {
     monthlyDisposableIncome -= getMonthlyEssentialConsumption();
     // Housing payments; a tenancy's final payment changes its landlord's rental income
     for (const auto& [house, payment] : housePayments_) {
-        const auto* rental = dynamic_cast<const RentalAgreement*>(payment.get());
+        const auto* rental = asRental(payment.get());
         const bool finalRentalPayment = rental != nullptr && payment->nPayments == 1;
         monthlyDisposableIncome -= payment->makeMonthlyPayment();
         if (finalRentalPayment) rental->invalidateLandlordRentalIncome();
@@ -146,7 +146,7 @@ double Household::getAnnualFinanceCosts() const {
     // are interest-only and inherited houses carry no debt)
     double financeCosts = 0.0;
     for (const auto& [house, payment] : housePayments_) {
-        if (dynamic_cast<const MortgageAgreement*>(payment.get()) != nullptr && house->owner == this &&
+        if (asMortgage(payment.get()) != nullptr && house->owner == this &&
             payment->nextPayment() != 0.0 && house->resident != nullptr &&
             house->resident->getHousePayments().at(house)->nextPayment() != 0.0) {
             financeCosts += payment->nextPayment();
@@ -368,7 +368,7 @@ void Household::transferAllWealthTo(Household& beneficiary) {
             house.owner->endOfLettingAgreement(house, payment);
         }
         // Pay off what the balance allows; the rest of the debt is written off
-        if (auto* mortgage = dynamic_cast<MortgageAgreement*>(&payment); mortgage != nullptr) {
+        if (auto* mortgage = asMortgage(&payment); mortgage != nullptr) {
             bankBalance_ -= mortgage->payoff();
         }
     }
@@ -417,7 +417,7 @@ bool Household::isRenting() const noexcept { return home_ != nullptr && home_->o
 std::int32_t Household::getNProperties() const {
     return static_cast<std::int32_t>(
         std::count_if(housePayments_.begin(), housePayments_.end(), [this](const auto& entry) {
-            return dynamic_cast<const MortgageAgreement*>(entry.second.get()) != nullptr && entry.first->owner == this;
+            return asMortgage(entry.second.get()) != nullptr && entry.first->owner == this;
         }));
 }
 
@@ -429,7 +429,7 @@ double Household::getHomeEquity() const {
 MortgageAgreement* Household::mortgageFor(const House& house) const {
     const auto it = housePayments_.find(const_cast<House*>(&house));
     if (it == housePayments_.end()) return nullptr;
-    return dynamic_cast<MortgageAgreement*>(it->second.get());
+    return asMortgage(it->second.get());
 }
 
 MortgageAgreement& Household::mortgageOn(const House& house) const {

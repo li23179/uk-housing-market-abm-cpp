@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <stdexcept>
 
 #include "housing/house.hpp"
 #include "housing/house_owner.hpp"
@@ -87,6 +88,7 @@ void HousingMarket::matchBidsWithOffers() {
         // A bid that cannot afford anything, or whose best offer is the bidder's own house, falls
         // through; the household bids again next month
         if (offer != nullptr && offer->getHouse().owner != static_cast<IHouseOwner*>(bid->getBidder())) {
+            if (offer->getMatchedBids().empty()) matchedOffers_.push_back(offer);
             offer->matchWith(*bid);
         }
     }
@@ -95,9 +97,11 @@ void HousingMarket::matchBidsWithOffers() {
 }
 
 void HousingMarket::clearMatches() {
-    OfferQueue::Iter record = offersPQ_.iterator();
-    while (record.hasNext()) {
-        HouseOfferRecord& offer = *static_cast<HouseOfferRecord*>(record.next());
+    std::ranges::sort(matchedOffers_, [this](HouseOfferRecord* a, HouseOfferRecord* b) {
+        return offersPQ_.xyBefore(a, b);
+    });
+    for (HouseOfferRecord* matchedOffer : matchedOffers_) {
+        HouseOfferRecord& offer = *matchedOffer;
         std::vector<HouseBidderRecord*>& matched = offer.getMatchedBids();
         auto nBids = static_cast<std::int32_t>(matched.size());
         if (nBids > 1) {
@@ -132,7 +136,7 @@ void HousingMarket::clearMatches() {
                 salePrice = matched[static_cast<std::size_t>(winningBid)]->getPrice();
             }
             // Out of the queues before the price changes (the yield queue finds it by its yield)
-            removeOfferFromQueues(record, offer);
+            removeOfferFromQueues(offer);
             offer.setPrice(salePrice);
             completeTransaction(*matched[static_cast<std::size_t>(winningBid)], offer);
             // The failed bids try again in the next round
@@ -142,16 +146,17 @@ void HousingMarket::clearMatches() {
         } else if (nBids == 1) {
             addNBidUps(0);
             completeTransaction(*matched.front(), offer);
-            removeOfferFromQueues(record, offer);
+            removeOfferFromQueues(offer);
         } else {
-            continue;  // no matches: the offer stays
+            throw std::logic_error("HousingMarket: an offer listed as matched has no bids");
         }
         offers_.erase(&offer);  // sold
     }
+    matchedOffers_.clear();
 }
 
-void HousingMarket::removeOfferFromQueues(OfferQueue::Iter& record, HouseOfferRecord& offer) {
-    record.remove();
+void HousingMarket::removeOfferFromQueues(HouseOfferRecord& offer) {
+    offersPQ_.remove(&offer);
     removeFromOtherQueues(offer);
 }
 

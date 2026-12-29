@@ -17,6 +17,7 @@
 #include "housing/bank.hpp"
 #include "housing/house.hpp"
 #include "housing/house_owner.hpp"
+#include "housing/house_payments.hpp"
 #include "housing/household_behaviour.hpp"
 #include "housing/payment_agreement.hpp"
 
@@ -28,9 +29,6 @@ class HouseOfferRecord;
 /// One household agent: its income, bank balance, home, owned houses and their payment agreements.
 class Household : public IHouseOwner {
 public:
-    /// Houses owned or rented, with their payment agreements, in house id order (Java's TreeMap).
-    using HousePayments = std::map<House*, std::shared_ptr<PaymentAgreement>, HouseIdLess>;
-
     /// A household of this age, born into social housing with its target bank balance. Draws its
     /// income percentile and behaviour from the run's generator.
     Household(Environment& env, std::int32_t id, double age);
@@ -182,6 +180,7 @@ private:
     double desiredPurchasePrice_ = 0.0;
 
     House* home_ = nullptr;
+    /// Houses owned or rented, with their payment agreements, in house id order (Java's TreeMap).
     HousePayments housePayments_;
     /// Houses let by this landlord and their tenancies.
     std::map<House*, std::shared_ptr<RentalAgreement>, HouseIdLess> rentalContracts_;

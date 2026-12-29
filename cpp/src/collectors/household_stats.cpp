@@ -101,7 +101,7 @@ void HouseholdStats::record(std::int32_t housingStock) {
         double housingGrossWealth = 0.0;
         double totalDebt = 0.0;
         for (const auto& [house, payment] : h.getHousePayments()) {
-            const auto* mortgage = dynamic_cast<const housing::MortgageAgreement*>(payment.get());
+            const auto* mortgage = housing::asMortgage(payment.get());
             if (mortgage != nullptr && house->owner == &h) {
                 const double houseValue = housingMarketStats_->getExpAvSalePriceForQuality(house->getQuality());
                 housingWealth += houseValue - mortgage->principal;
