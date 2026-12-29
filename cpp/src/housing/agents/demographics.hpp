@@ -1,19 +1,15 @@
 #pragma once
 
 /// @file
-/// housing.Demographics: births and deaths. Each month every household ages, and each monthly age
-/// band is brought towards its expected number of households (data::Demographics): missing
-/// households are born with a random age inside the band, surplus ones die with the probability
-/// that removes the surplus on average, leaving their wealth to a random household.
-///
-/// It creates the run's households, so it keeps the household id counter (first id 1, as Java's
-/// ++id_pool).
+/// housing.Demographics: births and deaths. Each monthly age band moves towards its expected size:
+/// missing households are born, surplus ones die and leave their wealth to a random household.
+/// Numbers households from 1.
 
 #include <cstdint>
 #include <vector>
 
 #include "data/demographics.hpp"
-#include "housing/environment.hpp"
+#include "housing/agents/environment.hpp"
 
 namespace housing {
 

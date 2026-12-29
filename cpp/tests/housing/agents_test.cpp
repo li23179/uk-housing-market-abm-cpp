@@ -15,12 +15,12 @@
 #include <set>
 #include <vector>
 
-#include "housing/construction.hpp"
-#include "housing/demographics.hpp"
-#include "housing/government.hpp"
-#include "housing/house.hpp"
-#include "housing/household.hpp"
-#include "housing/housing_market_record.hpp"
+#include "housing/agents/construction.hpp"
+#include "housing/agents/demographics.hpp"
+#include "housing/agents/government.hpp"
+#include "housing/agents/household.hpp"
+#include "housing/contracts/house.hpp"
+#include "housing/markets/housing_market_record.hpp"
 #include "support/agent_world.hpp"
 #include "support/statistics.hpp"
 #include "utilities/uniform.hpp"

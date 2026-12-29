@@ -23,9 +23,9 @@
 #include "collectors/housing_market_stats.hpp"
 #include "collectors/micro_data_recorder.hpp"
 #include "collectors/transaction_recorder.hpp"
-#include "housing/house.hpp"
-#include "housing/household.hpp"
-#include "housing/housing_market_record.hpp"
+#include "housing/agents/household.hpp"
+#include "housing/contracts/house.hpp"
+#include "housing/markets/housing_market_record.hpp"
 #include "support/agent_world.hpp"
 
 using namespace housing;

@@ -1,23 +1,12 @@
 #pragma once
 
 /// @file
-/// housing.Config: every model parameter, read from a .properties config file.
+/// housing.Config: every model parameter, read from a .properties file. Fields keep the names,
+/// order and comments of Java's Config.java; a table in config.cpp maps each name to its member.
 ///
-/// Field names, order and comments are generated from src/main/java/housing/Config.java, so a
-/// field can be found by its Java name. Java fills the fields by reflection; here a table maps each
-/// name to its member (config.cpp).
-///
-/// Reading rules (the same values as Java for every config in input-data-versions/, which the
-/// tests check), but stricter on bad input:
-///   * the file is read with config::Properties; values are trimmed;
-///   * int fields must be integers, double fields numbers, boolean fields "true" or "false";
-///     String fields have every ' and " removed;
-///   * every field must be present, except recordTotalDebt, recordHousingStatus and
-///     recordConsumption (false when absent), and every key must be a field;
-///   * the derived parameters are then computed from the values read.
-/// Java prints an error for a bad, missing or unknown value and runs on with a default; here any
-/// such problem stops loading with std::runtime_error listing all of them, so a typo in a config
-/// cannot silently change a run.
+/// Reads the same values as Java for every config in input-data-versions/, but is strict: a bad,
+/// missing (except recordTotalDebt, recordHousingStatus, recordConsumption) or unknown key throws
+/// std::runtime_error listing all problems, where Java runs on with a default.
 
 #include <cstdint>
 #include <filesystem>
@@ -57,8 +46,7 @@ struct Constants {
 using FieldValue = std::variant<std::int32_t, double, bool, std::string>;
 
 struct Config {
-    /// Read a config file like `new Config(configFileName)` (see the file comment). Throws
-    /// std::runtime_error if the file cannot be read or has bad, missing or unknown values.
+    /// Read a config file; throws std::runtime_error if unreadable or invalid (see the file comment).
     [[nodiscard]] static Config load(const std::filesystem::path& file);
 
     /// The same from the text of a config file; `source` names it in error messages.
@@ -67,8 +55,7 @@ struct Config {
     /// Names of the parameters read from the file, in Java declaration order.
     [[nodiscard]] static std::vector<std::string_view> fieldNames();
 
-    /// A parameter by its Java name: "SEED", "derived.N_QUALITIES" or "constants.DAYS_IN_MONTH".
-    /// Throws std::out_of_range for an unknown name.
+    /// A parameter by its Java name ("SEED", "derived.N_QUALITIES"); throws std::out_of_range if unknown.
     [[nodiscard]] FieldValue fieldValue(std::string_view name) const;
 
     /// Config.getUKHouseholds().

@@ -1,15 +1,9 @@
 #pragma once
 
 /// @file
-/// Numbers written the way the Java model writes its output files, so the C++ files are identical
-/// in format: java.util.Formatter with Locale.ROOT, for the conversions the collectors use.
-///
-/// std::format differs from Java in two ways, so it is not used for doubles:
-///   * Java rounds Double.toString's decimal (the shortest that identifies the double, with at
-///     least two digits) half up; std::format rounds the exact binary value. So String.format("%.2f", 1.005) is
-///     "1.01" (the double is 1.00499999999999989...) where std::format gives "1.00".
-///   * Java writes NaN, Infinity and -Infinity; std::format writes nan, inf and -inf.
-/// Here that decimal comes from std::to_chars and is rounded half up as Java does.
+/// Numbers formatted as Java's output files (java.util.Formatter, Locale.ROOT). Not std::format:
+/// Java rounds the shortest decimal half up ("%.2f" of 1.005 is "1.01", std::format gives
+/// "1.00") and writes NaN/Infinity.
 
 #include <cstdint>
 #include <string>

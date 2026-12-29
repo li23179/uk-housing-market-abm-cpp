@@ -10,9 +10,8 @@ namespace housing::collectors {
 
 namespace {
 
-/// The decimal Java's Double.toString gives for |x| (x finite, not zero): the shortest that
-/// identifies it, with at least two digits. Its significant digits and the position of the
-/// decimal point, so that |x| = 0.d1d2d3... * 10^point.
+/// Java's Double.toString decimal of |x| (shortest, at least two digits) as digits and point:
+/// |x| = 0.d1d2d3... * 10^point.
 struct Decimal {
     std::string digits;
     int point = 0;
@@ -23,8 +22,7 @@ Decimal shortestDecimal(double x) {
     char buffer[64];
     auto result = std::to_chars(buffer, buffer + sizeof(buffer), std::fabs(x), std::chars_format::scientific);
     if (result.ec != std::errc()) throw std::logic_error("formatFixed: to_chars failed");
-    // Java's Double.toString gives at least two significant digits: when one is enough, the
-    // two-digit decimal nearest the double (d.0 for a normal number; 4.9e-324 for the smallest)
+    // At least two significant digits, as Java's Double.toString
     if (std::string_view(buffer, static_cast<std::size_t>(result.ptr - buffer)).find('.') == std::string_view::npos) {
         result = std::to_chars(buffer, buffer + sizeof(buffer), std::fabs(x), std::chars_format::scientific, 1);
         if (result.ec != std::errc()) throw std::logic_error("formatFixed: to_chars failed");
@@ -44,9 +42,7 @@ Decimal shortestDecimal(double x) {
     return d;
 }
 
-/// Keep the first n digits, rounding half up on the next one (Java's RoundingMode.HALF_UP). A carry
-/// out of the first digit adds a digit in front and moves the point. n may be 0 or negative, in
-/// which case all digits go and the result is 0 or, if rounding up at the first digit, 1.
+/// Keep n digits, rounding half up (a carry may add a leading digit; n <= 0 gives 0 or 1).
 void roundHalfUp(Decimal& d, int n) {
     if (n >= static_cast<int>(d.digits.size())) return;
     const bool up = n >= 0 && d.digits[static_cast<std::size_t>(n)] >= '5';

@@ -1,9 +1,8 @@
 #pragma once
 
 /// @file
-/// housing.Bank: the mortgage lender. It approves or declines mortgage requests under its own
-/// limits and the central bank's (loan to value, loan to income, affordability, interest cover),
-/// keeps the mortgages it has lent, and adjusts its interest rate to the demand for credit.
+/// housing.Bank: the mortgage lender. Approves loans under its own and the central bank's limits
+/// (LTV, LTI, affordability, interest cover), keeps its mortgages, and sets its rate from credit demand.
 
 #include <cstdint>
 #include <deque>
@@ -12,9 +11,9 @@
 #include <unordered_map>
 
 #include "config/config.hpp"
-#include "housing/central_bank.hpp"
-#include "housing/market_interfaces.hpp"
-#include "housing/payment_agreement.hpp"
+#include "housing/agents/central_bank.hpp"
+#include "housing/contracts/payment_agreement.hpp"
+#include "housing/markets/market_interfaces.hpp"
 
 namespace housing {
 
@@ -39,9 +38,7 @@ public:
     Bank(const config::Config& config, const CentralBank& centralBank, const RentalMarketStatsView& rentalMarketStats,
          CreditSupplySink& creditSupply);
 
-    /// Start of a simulation: no mortgages, initial rate, limits and counters
-    /// (a new object starts there; call init() only to restart a simulation on the same object).
-    /// The central bank must be initialised first.
+    /// Restart: no mortgages, initial rate and limits (the central bank must be initialised first).
     void init();
 
     /// Monthly update: a new interest rate from this month's credit demand, then reset counters.
@@ -52,26 +49,21 @@ public:
     /// Annual mortgage rate above the base rate.
     [[nodiscard]] double getInterestSpread() const noexcept { return interestSpread_; }
 
-    /// Sign a mortgage: the approval for these terms, kept by the bank and recorded in the credit
-    /// statistics if its principal is positive. The household keeps the returned agreement.
+    /// Sign a mortgage on these terms; kept by the bank and recorded if its principal is positive.
     std::shared_ptr<MortgageAgreement> requestLoan(const Borrower& borrower, double housePrice,
                                                    double desiredDownPayment, bool isHome);
 
-    /// The mortgage this household would get for a house at this price, without signing it.
-    /// isHome is true for a home (not a buy-to-let investment).
+    /// The mortgage the household would get at this price (isHome: not buy-to-let), unsigned.
     [[nodiscard]] MortgageAgreement requestApproval(const Borrower& borrower, double housePrice,
                                                     double desiredDownPayment, bool isHome);
 
-    /// The highest house price the bank would lend for, if the household put all its bank
-    /// balance (less 1p) down.
+    /// The highest price the bank would lend for, with the whole balance (less 1p) put down.
     [[nodiscard]] double getMaxMortgagePrice(const Borrower& borrower, bool isHome) const;
 
-    /// The LTI limit for the next approval in principle: the bank's hard limit, or the tighter
-    /// central bank soft limit once the quota of mortgages over the soft limit is used up.
+    /// LTI limit for the next approval: the hard limit, or the soft limit once its quota is used.
     [[nodiscard]] double getLoanToIncomeLimit(bool isFirstTimeBuyer) const;
 
-    /// The household accepted its approval in principle letter and bid: count it towards the
-    /// soft LTI quota.
+    /// Count an accepted approval in principle towards the soft LTI quota.
     void acceptApprovalInPrincipleLetter(double maxDownPayment, double price, double annualGrossEmploymentIncome,
                                          bool isFTB);
 
@@ -86,8 +78,7 @@ private:
     void initLTICounters();
     /// Next month's allowance of approvals over the soft LTI limit, then roll the counts.
     void resetMonthlyCounters();
-    /// The central bank's limit minus the fraction of mortgages already over the soft LTI limit
-    /// (0 if that fraction is above the limit).
+    /// The central bank's soft LTI fraction left this month (at least 0).
     [[nodiscard]] static double getNextMaxFracProspecOverSoftMaxLTI(std::int32_t nMortOverSoftMaxLTI_Acc,
                                                                     std::int32_t nMortOverSoftMaxLTI_New,
                                                                     std::int32_t nMortgages_Acc,

@@ -1,10 +1,7 @@
 #pragma once
 
 /// @file
-/// What one simulation run shares with its agents. Java keeps all of this in static fields of
-/// Model (Model.config, Model.prng, Model.bank, Model.housingMarketStats, ...) and in static
-/// fields of HouseholdBehaviour; here each run owns these objects and hands its agents an
-/// Environment, so runs never share state and can run on separate threads.
+/// What a run shares with its agents (Java: static fields of Model), so runs share no state.
 
 #include <cstdint>
 #include <memory>
@@ -16,7 +13,7 @@
 #include "config/config.hpp"
 #include "data/employment_income.hpp"
 #include "data/wealth.hpp"
-#include "housing/market_interfaces.hpp"
+#include "housing/markets/market_interfaces.hpp"
 #include "utilities/binned_data_double.hpp"
 #include "utilities/pdf.hpp"
 
@@ -30,8 +27,7 @@ class Household;
 /// The households of a run, in the order Java's Model.households keeps them.
 using Population = std::vector<std::unique_ptr<Household>>;
 
-/// Read-only input data the agents use, built once from a config. Nothing in it changes during a
-/// run, so runs with the same config may share one.
+/// Read-only input data for the agents, shareable by runs with the same config.
 struct AgentData {
     /// Read the files the config names and set up the distributions.
     explicit AgentData(const config::Config& config);

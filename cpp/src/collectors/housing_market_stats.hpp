@@ -1,17 +1,9 @@
 #pragma once
 
 /// @file
-/// collectors.HousingMarketStats and RentalMarketStats: statistics of the sale and rental markets,
-/// taken before clearing (bids and offers), during clearing (each transaction) and after it
-/// (exponential averages of prices and months on the market, the house price index and its
-/// growth, and, for rentals, occupancy and yields).
-///
-/// Java keeps the market in a field; here the market is passed to preClearingRecord and
-/// postClearingRecord, so a run can build its statistics before its markets (the markets report
-/// transactions to the statistics, and price buy-to-let offers from them).
-///
-/// Java tells new-build houses from households' by comparing the owner with Model.construction;
-/// here an owner that is not a Household is the construction sector, the only other owner.
+/// collectors.HousingMarketStats, RentalMarketStats: market statistics before clearing (bids,
+/// offers), during it (transactions) and after it (smoothed prices, HPI and growth; for rentals,
+/// occupancy and yields). The market is passed in, so statistics can be built before markets.
 
 #include <cstdint>
 #include <deque>
@@ -19,9 +11,9 @@
 
 #include "config/config.hpp"
 #include "data/house_sale_market.hpp"
-#include "housing/housing_market.hpp"
-#include "housing/housing_market_record.hpp"
-#include "housing/market_interfaces.hpp"
+#include "housing/markets/housing_market.hpp"
+#include "housing/markets/housing_market_record.hpp"
+#include "housing/markets/market_interfaces.hpp"
 
 namespace housing {
 class MortgageAgreement;
@@ -41,8 +33,7 @@ public:
     /// Where transactions are written, if they are (Java: Model.transactionRecorder). Not owned.
     void setTransactionRecorder(TransactionRecorder* recorder) noexcept { transactionRecorder_ = recorder; }
 
-    /// Start of a simulation: no sales, prices at their reference values, an HPI record of ones
-    /// (a new object starts there; call init() only to restart a simulation on the same object).
+    /// Restart: no sales, reference prices, an HPI record of ones.
     virtual void init();
 
     /// Record bids and offers before clearing, and reset this month's counters.
@@ -51,8 +42,7 @@ public:
     /// TransactionSink: count a completed transaction (and write it, if transactions are recorded).
     void recordTransaction(const housing::HouseBidderRecord& purchase, const housing::HouseOfferRecord& sale) override;
 
-    /// After clearing: this month's sales, the exponential averages, the HPI and its growth, the
-    /// relaxation of prices towards the reference prices, and the unsold new-build houses.
+    /// After clearing: sales, smoothed averages, HPI and growth, price relaxation, unsold new builds.
     virtual void postClearingRecord(const housing::HousingMarket& market);
 
     /// Quarter on quarter HPI growth, in percent.
@@ -84,8 +74,7 @@ public:
 
     /// Sales (or lettings) this month.
     [[nodiscard]] std::int32_t getnSales() const;
-    /// Sales in each of the last ROLLING_WINDOW_SIZE_FOR_CORE_INDICATORS months, indexed by month
-    /// modulo the window (for the core indicators).
+    /// Sales per month of the core indicators' rolling window (indexed by month mod window).
     [[nodiscard]] const std::vector<std::int32_t>& getnSalesArray() const noexcept { return nSalesArray_; }
     /// Sales this month financed by a first-time buyer mortgage.
     [[nodiscard]] std::int32_t getnFTBSales() const noexcept { return nFTBSales_; }
@@ -109,8 +98,7 @@ public:
     [[nodiscard]] double getExpAvSalePriceForQuality(std::int32_t quality) const override;
     /// Exponential average sale price over all sales.
     [[nodiscard]] double getExpAvSalePrice() const noexcept { return expAvSalePrice_; }
-    /// House price index: this month's sale prices over their quality bands' reference prices
-    /// (kept from last month if nothing sold).
+    /// HPI: sale prices / their bands' reference prices (kept if nothing sold).
     [[nodiscard]] double getHPI() const override { return housePriceIndex_; }
     /// The last HPI_RECORD_LENGTH values of the HPI, oldest first.
     [[nodiscard]] const std::deque<double>& getHPIRecord() const noexcept { return hpiRecord_; }
@@ -208,8 +196,7 @@ private:
     double longTermHousePriceAppreciation_ = 0.0;
 };
 
-/// collectors.RentalMarketStats: the rental market's statistics, plus occupancy and gross rental
-/// yields per quality band, from the rents here and the sale prices of the sale market's statistics.
+/// collectors.RentalMarketStats: rental statistics plus occupancy and gross yield per quality band.
 class RentalMarketStats : public HousingMarketStats, public housing::RentalMarketStatsView {
 public:
     /// Rental statistics from the reference rents; yields use the sale market's prices.
@@ -254,8 +241,7 @@ private:
     double expAvFlowYield_ = 0.0;
 };
 
-/// What a run's offer records read to price buy-to-let investments (Java: Model.rentalMarketStats
-/// and Model.housingMarketStats, read by HouseOfferRecord).
+/// What offer records read to price buy-to-let investments.
 class MarketStatsYields : public housing::OfferYieldSource {
 public:
     /// Read from the two statistics objects (not owned; they must outlive this).

@@ -1,14 +1,8 @@
 #pragma once
 
 /// @file
-/// collectors.TransactionRecorder: writes every sale and letting (SaleTransactions-run<n>.csv,
-/// RentalTransactions-run<n>.csv) and the monthly frequency of bid-ups (NBidUpFrequency-run<n>.csv),
-/// in Java's format.
-///
-/// Java's markets write their bid-up counts at the end of clearMarket; here the run passes each
-/// market's counts (HousingMarket::getnBidUpFrequency) to recordNBidUpFrequency after clearing it.
-///
-/// Java prints a stack trace and carries on when a file cannot be opened; here that throws.
+/// collectors.TransactionRecorder: writes every sale and letting and the bid-up counts of each
+/// market's clearing (OUTPUTS.md). A file that cannot open throws.
 
 #include <array>
 #include <cstdint>
@@ -16,8 +10,8 @@
 #include <string>
 
 #include "config/config.hpp"
-#include "housing/housing_market.hpp"
-#include "housing/market_interfaces.hpp"
+#include "housing/markets/housing_market.hpp"
+#include "housing/markets/market_interfaces.hpp"
 
 namespace housing {
 class HouseBidderRecord;
@@ -37,8 +31,7 @@ public:
     /// Open this run's files (those config asks for) and write their headers.
     void openSingleRunFiles(std::int32_t nRun);
 
-    /// A sale, if transactions are recorded from this month on. The buyer's new mortgage gives the
-    /// mortgage columns; a seller that is not a household is the construction sector.
+    /// A sale, if recorded this month; a seller that is not a household is the construction sector.
     void recordSaleTransaction(const housing::HouseBidderRecord& purchase, const housing::HouseOfferRecord& sale,
                                const housing::MortgageAgreement* mortgage);
     /// A letting, if transactions are recorded from this month on.

@@ -5,10 +5,10 @@
 #include <utility>
 
 #include "collectors/output_format.hpp"
-#include "housing/house.hpp"
-#include "housing/household.hpp"
-#include "housing/housing_market_record.hpp"
-#include "housing/payment_agreement.hpp"
+#include "housing/agents/household.hpp"
+#include "housing/contracts/house.hpp"
+#include "housing/contracts/payment_agreement.hpp"
+#include "housing/markets/housing_market_record.hpp"
 
 namespace housing::collectors {
 

@@ -2,7 +2,6 @@
 
 #include <cmath>
 #include <stdexcept>
-#include <string>
 #include <vector>
 
 #include "utilities/binned_data_double.hpp"
@@ -36,8 +35,7 @@ utilities::BinnedData<utilities::Pdf> Wealth::loadLnWealthPdfGivenLnIncome(const
 
     utilities::BinnedData<utilities::Pdf> data(0.0, 0.0);
     std::vector<utilities::BinnedDataDouble> pdfData;
-    // The first record sets the first income bin and the income bin width, and the wealth bin
-    // minimum and width shared by every income bin...
+    // The first record sets the income bins and the wealth bins every income bin shares...
     const utilities::CsvRecord& first = records[1];
     data.setFirstBinMin(number(first, kIncomeMinCol));
     data.setBinWidth(number(first, kIncomeMaxCol) - data.getSupportLowerBound());
@@ -61,8 +59,7 @@ utilities::BinnedData<utilities::Pdf> Wealth::loadLnWealthPdfGivenLnIncome(const
 
 double Wealth::getDesiredBankBalance(double annualGrossTotalIncome, double propensityToSave) const {
     double lnAnnualGrossTotalIncome = std::log(annualGrossTotalIncome);
-    // Below the minimum income bin use the minimum; ABOVE the maximum, just below the maximum
-    // (Java tests > here, where EmploymentIncome tests >=; kept as in Java)
+    // Clamp to the income range (Java tests > here but >= in EmploymentIncome; kept)
     if (lnAnnualGrossTotalIncome < lnWealthGivenLnIncome_.getSupportLowerBound()) {
         lnAnnualGrossTotalIncome = lnWealthGivenLnIncome_.getSupportLowerBound();
     } else if (lnAnnualGrossTotalIncome > lnWealthGivenLnIncome_.getSupportUpperBound()) {

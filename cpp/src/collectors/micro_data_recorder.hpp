@@ -1,12 +1,8 @@
 #pragma once
 
 /// @file
-/// collectors.MicroDataRecorder: one file per household variable and run (HouseholdID-run<n>.csv,
-/// BankBalance-run<n>.csv, ...), one row per sampled month with a value per household. Java
-/// samples every 12 months from month 996 on (fixed in its code, not the config).
-///
-/// Which variables are written is read from the config (Java passes the same flags as
-/// arguments).
+/// collectors.MicroDataRecorder: one file per household variable and run, a row per sampled month
+/// (every 12 from 996, fixed as in Java) with a value per household.
 
 #include <array>
 #include <cstdint>
@@ -55,8 +51,7 @@ public:
     /// Start a sampled month's row in every file (a new line, except for the first, and the time).
     void timeStampSingleRunSingleVariableFiles(std::int32_t time);
 
-    // Append one household's value to its variable's row, in sampled months only. Money and age
-    // are written with 2 decimals, the saving rate with 4.
+    // Append a household's value in sampled months (2 decimals; saving rate 4).
 
     /// Household id.
     void recordHouseholdID(std::int32_t time, std::int32_t householdID);

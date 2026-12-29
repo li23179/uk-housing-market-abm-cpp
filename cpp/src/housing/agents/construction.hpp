@@ -1,21 +1,16 @@
 #pragma once
 
 /// @file
-/// housing.Construction: the construction sector. Each month it builds the houses needed to keep
-/// the housing stock at its target (houses per household times the population, up to the target
-/// population) and gives each new house, of random quality, to a random household as an
-/// inheritance.
-///
-/// It owns every House of the run. Java numbers houses from a static counter (++id_pool, so the
-/// first is 1); here the counter belongs to the run's construction sector.
+/// housing.Construction: builds houses to keep the stock at its target and gives each, of random
+/// quality, to a random household. Owns every House of the run and numbers them from 1.
 
 #include <cstdint>
 #include <memory>
 #include <vector>
 
-#include "housing/environment.hpp"
-#include "housing/house.hpp"
-#include "housing/house_owner.hpp"
+#include "housing/agents/environment.hpp"
+#include "housing/contracts/house.hpp"
+#include "housing/contracts/house_owner.hpp"
 
 namespace housing {
 
@@ -25,15 +20,13 @@ public:
     /// Builds for `households` (not owned), which receive the new houses.
     Construction(Environment& env, Population& households);
 
-    /// Start of a simulation: no houses
-    /// (a new object starts there; call init() only to restart a simulation on the same object).
+    /// Restart: no houses.
     void init();
 
     /// One month: build up to the target stock, giving each new house to a random household.
     void step();
 
-    // IHouseOwner. The sector never owns a house on a market (new houses go straight to
-    // households), so these only print a warning, as Java's letting callbacks do.
+    // IHouseOwner: never called (new houses go straight to households); they warn, as Java.
 
     /// Never called; prints a warning.
     void completeHouseSale(HouseOfferRecord& sale) override;

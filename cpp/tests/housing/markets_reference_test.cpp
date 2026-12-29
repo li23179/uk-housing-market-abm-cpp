@@ -19,10 +19,10 @@
 #include <type_traits>
 #include <vector>
 
-#include "housing/house.hpp"
-#include "housing/household.hpp"
-#include "housing/housing_market.hpp"
-#include "housing/housing_market_record.hpp"
+#include "housing/agents/household.hpp"
+#include "housing/contracts/house.hpp"
+#include "housing/markets/housing_market.hpp"
+#include "housing/markets/housing_market_record.hpp"
 #include "support/agent_world.hpp"
 #include "support/reference_data.hpp"
 #include "support/scripted_draws.hpp"

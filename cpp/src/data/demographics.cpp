@@ -9,8 +9,7 @@ namespace {
 
 using utilities::BinnedDataDouble;
 
-/// For each value of shortEdges, the number of longEdges values it is not below: 0 for values
-/// below the first, longEdges.size() for values beyond the last. Both are ascending.
+/// For each shortEdges value, how many (ascending) longEdges values it is not below.
 std::vector<std::size_t> computeWhichBin(const std::vector<double>& shortEdges, const std::vector<double>& longEdges) {
     std::vector<std::size_t> whichBin(shortEdges.size());
     std::size_t i = 0;
@@ -35,8 +34,7 @@ struct Lines {
     std::vector<double> intercepts;
 };
 
-/// Slope and intercept of the straight line through every two consecutive points of the original
-/// distribution, with the first and last lines extended to the edges.
+/// Slope and intercept between consecutive points of the distribution, extended at both ends.
 Lines computeSlopesAndIntercepts(const std::vector<double>& binCenters, const BinnedDataDouble& ageDistribution) {
     Lines lines{std::vector<double>(binCenters.size() + 1, 0.0), std::vector<double>(binCenters.size() + 1, 0.0)};
     for (std::size_t i = 1; i < binCenters.size(); i++) {
@@ -51,8 +49,7 @@ Lines computeSlopesAndIntercepts(const std::vector<double>& binCenters, const Bi
     return lines;
 }
 
-/// The age distribution with one bin per month, interpolating linearly between the original bin
-/// centres, negative densities set to 0, then renormalised.
+/// One bin per month, linearly interpolated between bin centres, clipped at 0 and renormalised.
 BinnedDataDouble transformAgeDistributionToMonthly(const BinnedDataDouble& ageDistribution, std::int32_t monthsInYear) {
     BinnedDataDouble monthly(ageDistribution.getSupportLowerBound(), 1.0 / monthsInYear);
     // Java: (int) casts, truncating towards zero
@@ -87,8 +84,7 @@ BinnedDataDouble transformAgeDistributionToMonthly(const BinnedDataDouble& ageDi
     return monthly;
 }
 
-/// Expected households per monthly age band: target population x density x bin width, rounded;
-/// plus a last band, past the data, that expects none (its households all die).
+/// Expected households per monthly band (population x density x width, rounded), plus a final empty band.
 std::vector<std::int32_t> computeExpectedHouseholdsPerAgeBand(const BinnedDataDouble& ageDistribution,
                                                               std::int32_t targetPopulation) {
     std::vector<std::int32_t> expected(static_cast<std::size_t>(ageDistribution.size()) + 1, 0);

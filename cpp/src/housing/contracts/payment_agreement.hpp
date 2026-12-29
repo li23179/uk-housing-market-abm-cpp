@@ -1,9 +1,8 @@
 #pragma once
 
 /// @file
-/// housing.PaymentAgreement, MortgageAgreement and RentalAgreement: payment contracts that track
-/// the monthly payment and the number of payments left. They only keep count; moving money
-/// between agents is the caller's job, as in Java.
+/// housing.PaymentAgreement, MortgageAgreement, RentalAgreement: track the monthly payment and
+/// payments left; moving the money is the caller's job, as in Java.
 
 #include <cstdint>
 
@@ -14,8 +13,7 @@ class MortgageAgreement;
 
 class PaymentAgreement {
 public:
-    /// Which agreement this is, so the hot paths can tell a mortgage from a tenancy without a
-    /// dynamic_cast (asMortgage, asRental below).
+    /// The agreement's kind, so asMortgage/asRental need no dynamic_cast.
     enum class Kind : std::uint8_t { plain, mortgage, rental };
 
     PaymentAgreement() = default;
@@ -40,8 +38,7 @@ private:
     Kind kind_ = Kind::plain;
 };
 
-/// The party a mortgage is owed to. Java calls Model.bank.endMortgageContract when a mortgage is
-/// paid off; here the mortgage holds the lender it was taken from.
+/// The party a mortgage is owed to, told when it is paid off (Java: Model.bank).
 class MortgageLender {
 public:
     virtual ~MortgageLender() = default;
@@ -51,22 +48,17 @@ public:
 
 class MortgageAgreement : public PaymentAgreement {
 public:
-    /// Java: MortgageAgreement(borrower, isBuyToLet), with isFirstTimeBuyer = !isBuyToLet &&
-    /// borrower.isFirstTimeBuyer(). The borrower's status is passed in directly.
+    /// A first-time buyer mortgage if not buy-to-let and the borrower is a first-time buyer.
     MortgageAgreement(MortgageLender& lender, bool iisBuyToLet, bool borrowerIsFirstTimeBuyer) noexcept
         : PaymentAgreement(Kind::mortgage),
           isBuyToLet(iisBuyToLet),
           isFirstTimeBuyer(!iisBuyToLet && borrowerIsFirstTimeBuyer),
           lender_(&lender) {}
 
-    /// Record one monthly payment: interest is added to the principal and the payment taken off.
-    /// The last payment also pays off whatever principal is left (close to zero for a repayment
-    /// mortgage, all of it for an interest-only one).
+    /// One payment: add interest, take off the payment; the last one also pays off what is left.
     double makeMonthlyPayment() override;
 
-    /// Pay off `amount` of the principal (all of it if amount >= principal, which ends the
-    /// contract with the lender), scaling the monthly payment down in proportion. Returns the
-    /// amount actually paid off.
+    /// Pay off up to `amount` (all of it ends the contract), scaling the payment down; returns what was paid.
     double payoff(double amount);
     /// Pay off the whole principal.
     double payoff() { return payoff(principal); }
@@ -89,8 +81,7 @@ private:
     MortgageLender* lender_;
 };
 
-/// A tenancy, shared by the tenant (in its house payments) and the landlord (in its rental
-/// contracts).
+/// A tenancy, shared by the tenant and the landlord.
 class RentalAgreement : public PaymentAgreement {
 public:
     RentalAgreement() noexcept : PaymentAgreement(Kind::rental) {}

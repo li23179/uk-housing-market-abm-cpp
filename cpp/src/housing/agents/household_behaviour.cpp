@@ -1,4 +1,4 @@
-#include "housing/household_behaviour.hpp"
+#include "housing/agents/household_behaviour.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -7,11 +7,11 @@
 
 #include <boost/math/distributions/lognormal.hpp>
 
-#include "housing/bank.hpp"
-#include "housing/environment.hpp"
-#include "housing/house.hpp"
-#include "housing/household.hpp"
-#include "housing/housing_market_record.hpp"
+#include "housing/agents/bank.hpp"
+#include "housing/agents/environment.hpp"
+#include "housing/agents/household.hpp"
+#include "housing/contracts/house.hpp"
+#include "housing/markets/housing_market_record.hpp"
 #include "utilities/uniform.hpp"
 
 namespace housing {
@@ -153,16 +153,14 @@ double HouseholdBehaviour::probabilityToBuyRatherThanRent(const Household& me, d
     // The best quality the household could buy; rent if it cannot afford even the lowest
     const std::int32_t newHouseQuality = stats.getMaxQualityForPrice(purchasePrice);
     if (newHouseQuality < 0) return 0.0;
-    // Cap the price at the average price of the top quality, so the mortgage cost compared with
-    // the rent stays reasonable
+    // Cap at the top quality's average price
     if (newHouseQuality == topQuality) purchasePrice = stats.getExpAvSalePriceForQuality(topQuality);
     // Rent if the desired price (capped at the top quality's) is above the maximum mortgage price
     if (std::min(desiredPrice, stats.getExpAvSalePriceForQuality(topQuality)) >
         env_->bank.getMaxMortgagePrice(me.borrower(), true)) {
         return 0.0;
     }
-    // Yearly cost of owning (mortgage payments less expected capital gains) and of renting the same
-    // quality, compared through a logistic function
+    // Yearly cost of owning (less expected gains) against renting, through a logistic
     const MortgageAgreement mortgageApproval =
         env_->bank.requestApproval(me.borrower(), purchasePrice, desiredDownPayment, true);
     const double costOfHouse =
@@ -224,9 +222,8 @@ constexpr double kDesiredBalanceTolerance = 1e-9;
 
 double HouseholdBehaviour::probabilityToBuyInvestmentProperty(const Household& me) const {
     const config::Config& c = env_->config;
-    // Not below the target bank balance. The consumption rule moves the balance halfway to the target every
-    // month, so the two end up equal to within rounding: a balance within kDesiredBalanceTolerance counts as
-    // reached, so that the decision does not depend on the last bits of floating-point arithmetic.
+    // Not below the target balance. Balances converge on the target, so within
+    // kDesiredBalanceTolerance counts as reached (rounding must not decide this).
     if (me.getBankBalance() < env_->data.wealth.getDesiredBankBalance(me.getAnnualGrossTotalIncome(), propensityToSave_)
                                   * (1.0 - kDesiredBalanceTolerance)) {
         return 0.0;
@@ -237,8 +234,7 @@ double HouseholdBehaviour::probabilityToBuyInvestmentProperty(const Household& m
     const double maxPrice = env_->bank.getMaxMortgagePrice(me.borrower(), false);
     if (maxPrice < env_->housingMarketStats.getExpAvSalePriceForQuality(0)) return 0.0;
 
-    // Expected yield on equity of the most leveraged purchase (maximum mortgage, minimum down
-    // payment) at the average rental yield over all qualities
+    // Expected equity yield of the most leveraged purchase at the average rental yield
     const MortgageAgreement mortgage = env_->bank.requestApproval(me.borrower(), maxPrice, 0.0, false);
     const double equity = std::max(0.01, mortgage.downPayment);  // 0.01 avoids dividing by 0
     const double leverage = mortgage.purchasePrice / equity;
@@ -262,8 +258,7 @@ bool HouseholdBehaviour::decideToBuyInvestmentProperty(const Household& me) cons
 
 namespace {
 
-/// A price cut of exp(mu + sigma z) percent, never below half the price (larger cuts have
-/// probability under 1%).
+/// A price cut of exp(mu + sigma z) percent, never below half the price.
 double reducedPrice(double price, double mu, double sigmaLog, double z) {
     const double logReduction = mu + z * sigmaLog;
     return price * std::max(1.0 - std::exp(logReduction) / 100.0, 0.5);

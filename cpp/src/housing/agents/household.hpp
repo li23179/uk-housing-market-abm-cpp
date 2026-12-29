@@ -1,25 +1,20 @@
 #pragma once
 
 /// @file
-/// housing.Household: a household that earns, pays taxes, consumes and saves, and can buy, sell,
-/// let and inherit houses. Its behavioural rules are in HouseholdBehaviour.
-///
-/// Java numbers households from a static counter (++id_pool, so the first is 1) reset at the
-/// start of each simulation; here the id is passed in by whoever creates the households of a run.
-///
-/// Houses are owned by the construction sector; payment agreements are shared: a mortgage by the
-/// household and (while unpaid) the bank's list, a tenancy by the tenant and the landlord.
+/// housing.Household: earns, pays tax, consumes, saves, and buys, sells, lets and inherits houses
+/// (rules in HouseholdBehaviour). Agreements are shared: a mortgage with the bank, a tenancy with
+/// the landlord.
 
 #include <cstdint>
 #include <map>
 #include <memory>
 
-#include "housing/bank.hpp"
-#include "housing/house.hpp"
-#include "housing/house_owner.hpp"
-#include "housing/house_payments.hpp"
-#include "housing/household_behaviour.hpp"
-#include "housing/payment_agreement.hpp"
+#include "housing/agents/bank.hpp"
+#include "housing/agents/household_behaviour.hpp"
+#include "housing/contracts/house.hpp"
+#include "housing/contracts/house_owner.hpp"
+#include "housing/contracts/house_payments.hpp"
+#include "housing/contracts/payment_agreement.hpp"
 
 namespace housing {
 
@@ -29,23 +24,19 @@ class HouseOfferRecord;
 /// One household agent: its income, bank balance, home, owned houses and their payment agreements.
 class Household : public IHouseOwner {
 public:
-    /// A household of this age, born into social housing with its target bank balance. Draws its
-    /// income percentile and behaviour from the run's generator.
+    /// A new household in social housing with its target balance; draws its percentile and behaviour.
     Household(Environment& env, std::int32_t id, double age);
 
     /// Not copyable: houses, markets and tenancies point at the household.
     Household(const Household&) = delete;
     Household& operator=(const Household&) = delete;
 
-    /// One month: income, payments, consumption, managing owned houses, then the housing decision
-    /// for its situation (bid for a home if in social housing or at the end of a tenancy; bid for
-    /// an investment property if a buy-to-let investor with a home).
+    /// One month: income, payments, consumption, owned houses, then its housing decision.
     void step();
 
     //----- Income -----//
 
-    /// Monthly gross income less income tax (with relief on buy-to-let finance costs) and national
-    /// insurance.
+    /// Monthly gross income less income tax (with buy-to-let relief) and national insurance.
     [[nodiscard]] double getMonthlyNetTotalIncome() const;
     /// Monthly gross employment income less its income tax and national insurance (no rental income).
     [[nodiscard]] double getMonthlyNetEmploymentIncome() const;
@@ -58,11 +49,9 @@ public:
 
     //----- Market callbacks -----//
 
-    /// Bought a house: leave any tenancy, take the mortgage, pay the down payment, and move in (or,
-    /// for an investment, put it on the rental market).
+    /// Bought a house: leave any tenancy, take the mortgage, move in (or let it).
     void completeHousePurchase(HouseOfferRecord& sale, double desiredDownPayment);
-    /// IHouseOwner: sold a house: receive the price, repay its mortgage, withdraw it from the rental
-    /// market, and leave it (or evict the tenant).
+    /// IHouseOwner: sold a house: take the price, repay the mortgage, leave it or evict the tenant.
     void completeHouseSale(HouseOfferRecord& sale) override;
     /// IHouseOwner: a tenant left: put the house back on the rental market.
     void endOfLettingAgreement(House& house, PaymentAgreement& contract) override;
@@ -73,11 +62,9 @@ public:
 
     //----- Inheritance -----//
 
-    /// On death: take all houses off the markets, evict tenants, end own tenancy, pay off what the
-    /// balance allows, and leave the houses and the rest of the balance to the beneficiary.
+    /// On death: clear markets and tenancies, pay off what it can, leave everything to the beneficiary.
     void transferAllWealthTo(Household& beneficiary);
-    /// Inherit a house (with no debt): move in if not a homeowner; otherwise investors may sell it
-    /// and let it, owner-occupiers sell it and let it meanwhile.
+    /// Inherit a debt-free house: move in if not a homeowner, otherwise sell and/or let it.
     void inheritHouse(House& house, double oldPurchasePrice);
 
     //----- State -----//
@@ -114,12 +101,9 @@ public:
     [[nodiscard]] const HouseholdBehaviour& behaviour() const noexcept { return behaviour_; }
     /// Houses owned (a homeowner's home included; renters and the homeless own none).
     [[nodiscard]] std::int32_t getNProperties() const;
-    /// Home value at the average price of its quality, less its mortgage (0 if not a homeowner).
-    [[nodiscard]] double getHomeEquity() const;
     /// The mortgage on a house, or null.
     [[nodiscard]] MortgageAgreement* mortgageFor(const House& house) const;
-    /// The mortgage on a house this household owns (an inherited house has a zero one); throws
-    /// std::logic_error if there is none, which would be a bug.
+    /// The mortgage on an owned house; throws std::logic_error if none (a bug).
     [[nodiscard]] MortgageAgreement& mortgageOn(const House& house) const;
     /// This month's saving rate: (disposable income - consumption) / gross total income.
     [[nodiscard]] double getSavingRate() const noexcept { return savingRate_; }
@@ -141,8 +125,7 @@ private:
     /// Lets tests set up a household's state directly (defined only in the tests).
     friend struct HouseholdTestAccess;
 
-    /// Report this month's rent, mortgage interest and principal to the household statistics,
-    /// before the payments are made.
+    /// Report this month's rent and mortgage payments, before they are made.
     void recordHousingCashFlows() const;
     /// Net income less essential consumption and this month's housing payments, which it makes.
     double getMonthlyDisposableIncome();
@@ -150,8 +133,7 @@ private:
     [[nodiscard]] double getMonthlyEssentialConsumption() const;
     /// Annual mortgage payments on let houses whose tenant pays rent (deductible from income tax).
     [[nodiscard]] double getAnnualFinanceCosts() const;
-    /// Each month, for an owned house: cut its sale price or withdraw it, or decide to sell it;
-    /// and rethink its rent if it is on the rental market.
+    /// Monthly for an owned house: reprice, withdraw or sell it, and rethink its rent.
     void manageHouse(House& house);
     /// Offer a house at its initial sale price (at least the mortgage still owed on it).
     void putHouseForSale(House& house);
@@ -159,8 +141,7 @@ private:
     void endTenancy();
     /// The landlord sold the rented home: leave it.
     void getEvicted();
-    /// Bid on the sale market (and count the approval in principle), or on the rental market,
-    /// as decideRentOrPurchase says.
+    /// Bid to buy or to rent, as decideRentOrPurchase says.
     void bidForAHome();
     /// Whether to sell an owned house this month (different rules for the home and investments).
     [[nodiscard]] bool decideToSellHouse(const House& house) const;

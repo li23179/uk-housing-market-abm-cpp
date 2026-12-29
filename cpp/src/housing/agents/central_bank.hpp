@@ -1,8 +1,7 @@
 #pragma once
 
 /// @file
-/// housing.CentralBank: the mortgage regulator. Holds the policy limits (read from the config at
-/// init) so that a policy could change them over time; the Java policy step is empty.
+/// housing.CentralBank: the regulator's policy limits, from the config (the policy step is empty).
 
 #include <cstdint>
 
@@ -20,13 +19,10 @@ public:
     /// Policy limits from the config's CENTRAL_BANK_* settings.
     explicit CentralBank(const config::Config& config) : config_(&config) { init(); }
 
-    /// Set the initial policy from the config (a new object starts there; call init() only to
-    /// restart a simulation on the same object).
+    /// Restart: the initial policy from the config.
     void init();
 
-    /// The central bank's policy, run monthly after the markets clear: the place to change the
-    /// limits in response to the core indicators (e.g. tighten the first-time buyer LTV limit when
-    /// house price growth is high). Empty, as in Java, so the limits stay at their config values.
+    /// Monthly policy from the core indicators; empty, as in Java, so limits stay fixed.
     void step(const collectors::CoreIndicators& /*coreIndicators*/) {}
 
     /// Loan-to-value limit for first-time buyers.

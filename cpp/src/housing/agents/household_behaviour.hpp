@@ -1,19 +1,10 @@
 #pragma once
 
 /// @file
-/// housing.HouseholdBehaviour: the behavioural rules of one household (how much to consume, what
-/// to bid, whether to buy, sell, rent or invest).
-///
-/// Every random decision comes in two forms:
-///   * a pure form that takes its random draws as arguments (u: uniform on [0, 1), z: standard
-///     normal), so the rule itself can be compared with Java exactly, and
-///   * a form without them, which draws from the run's generator and calls the pure form. It
-///     draws every number the rule might need, even when a branch leaves one unused.
-/// Yes/no decisions are "u < probability"; the probability is available on its own.
-///
-/// Not ported, as Java never calls them: getAltDesiredPurchasePrice and decideLTV (an alternative
-/// purchase price rule, commented out in Household.step), and the first-time buyer down-payment
-/// distribution (first-time buyers put down all their savings).
+/// housing.HouseholdBehaviour: a household's rules: consumption, bids, and whether to buy, sell,
+/// rent or invest. Each random decision has a pure form taking its draws (u uniform, z normal),
+/// compared with Java exactly in tests, and a form that draws them. Yes/no decisions are
+/// "u < probability". Java code it never calls is not ported.
 
 #include <cstdint>
 
@@ -28,17 +19,14 @@ class MortgageAgreement;
 /// A household's behavioural rules and fixed traits.
 class HouseholdBehaviour {
 public:
-    /// A new household's behaviour: its propensity to save (uPropensity), whether it is a buy-to-let
-    /// investor (uBTL against the probability for its income percentile) and, if so, its strategy
-    /// (uStrategy: rental income, capital gains or mixed).
+    /// Propensity to save, whether an investor (by income percentile) and its strategy.
     HouseholdBehaviour(Environment& env, double incomePercentile, double uPropensity, double uBTL, double uStrategy);
     /// The same with fresh draws.
     HouseholdBehaviour(Environment& env, double incomePercentile);
 
     //----- General behaviour -----//
 
-    /// Monthly non-essential consumption: half of what is above the target bank balance, so the
-    /// balance approaches the target exponentially.
+    /// Monthly non-essential consumption: half of the balance above the target.
     [[nodiscard]] double getDesiredConsumption(double bankBalance, double annualGrossTotalIncome,
                                                double monthlyDisposableIncome) const;
 
@@ -55,8 +43,7 @@ public:
     /// As above, drawing z.
     [[nodiscard]] double getDesiredRentPrice(double annualGrossEmploymentIncome, double monthlyNetTotalIncome) const;
 
-    /// Initial asking price: average price of the quality times a mark-up from the data, never
-    /// below the mortgage principal left.
+    /// Initial asking price: the quality's average price x a mark-up, at least the principal left.
     [[nodiscard]] double getInitialSalePrice(std::int32_t quality, double principal, double u) const;
     /// As above, drawing u.
     [[nodiscard]] double getInitialSalePrice(std::int32_t quality, double principal) const;
@@ -66,27 +53,22 @@ public:
     /// As above, drawing u.
     [[nodiscard]] double getInitialRentPrice(std::int32_t quality) const;
 
-    /// Owner-occupiers sell for reasons outside the model, on average every 11 years; buy-to-let
-    /// investors never sell their home.
+    /// Owner-occupiers sell on average every 11 years; investors never sell their home.
     [[nodiscard]] double probabilityToSellHome() const;
     /// u < probabilityToSellHome().
     [[nodiscard]] bool decideToSellHome(double u) const { return u < probabilityToSellHome(); }
     /// As above, drawing u.
     [[nodiscard]] bool decideToSellHome() const;
 
-    /// Down payment for a house at this price: everything if rich enough for a cash sale; all savings
-    /// for first-time buyers; otherwise from the HPI-scaled distribution for the household's income
-    /// percentile (buy-to-let: a noisy fraction of the price, unless the log-normal is enabled).
-    /// Never more than the bank balance.
+    /// Down payment: all of it for a cash buyer, all savings for a first-time buyer, else drawn by
+    /// income percentile (buy-to-let: a noisy share of the price); at most the balance.
     [[nodiscard]] double decideDownPayment(const Household& me, double housePrice, bool isHome, double z) const;
     /// As above, drawing z.
     [[nodiscard]] double decideDownPayment(const Household& me, double housePrice, bool isHome) const;
 
     //----- Renter behaviour -----//
 
-    /// Probability that a household looking for a home buys rather than rents: 1 for investors;
-    /// 0 if it cannot afford the lowest quality or its desired price is above its maximum mortgage;
-    /// otherwise a logistic function of the yearly cost of renting less the cost of owning.
+    /// Probability of buying rather than renting: 1 for investors, 0 if unaffordable, else logistic.
     [[nodiscard]] double probabilityToBuyRatherThanRent(const Household& me, double purchasePrice,
                                                         double desiredDownPayment, double desiredPrice) const;
     /// True to buy: u < probabilityToBuyRatherThanRent.
@@ -98,27 +80,23 @@ public:
 
     //----- Property investor behaviour -----//
 
-    /// Probability of putting an investment property up for sale this month: 1 near maturity if the
-    /// balance cannot repay the principal; 0 while owning fewer than 3 houses or while it is let;
-    /// otherwise from the property's expected equity yield.
+    /// Probability of selling an investment property: 1 if it cannot repay near maturity, 0 with
+    /// fewer than 3 houses or while let, else from its expected equity yield.
     [[nodiscard]] double probabilityToSellInvestmentProperty(const House& house, const Household& me) const;
     /// u < probabilityToSellInvestmentProperty.
     [[nodiscard]] bool decideToSellInvestmentProperty(const House& house, const Household& me, double u) const;
     /// As above, drawing u.
     [[nodiscard]] bool decideToSellInvestmentProperty(const House& house, const Household& me) const;
 
-    /// Probability of bidding for a new investment property this month: 0 below the target balance
-    /// (with a 1e-9 relative tolerance, so rounding cannot decide it: see VERIFICATION.md);
-    /// 1 if owning only a home; 0 if the maximum mortgage cannot buy the lowest quality; otherwise
-    /// from the expected equity yield of the most leveraged purchase.
+    /// Probability of bidding for an investment: 0 below the target balance (1e-9 tolerance), 1 with
+    /// only a home, 0 if unaffordable, else from the expected equity yield.
     [[nodiscard]] double probabilityToBuyInvestmentProperty(const Household& me) const;
     /// u < probabilityToBuyInvestmentProperty.
     [[nodiscard]] bool decideToBuyInvestmentProperty(const Household& me, double u) const;
     /// As above, drawing u.
     [[nodiscard]] bool decideToBuyInvestmentProperty(const Household& me) const;
 
-    /// New asking price for a house still unsold: with probability P_SALE_PRICE_REDUCE, cut by a
-    /// log-normal percentage (never below half).
+    /// Unsold house: with probability P_SALE_PRICE_REDUCE, cut by a log-normal percentage.
     [[nodiscard]] double rethinkHouseSalePrice(const HouseOfferRecord& sale, double u, double z) const;
     /// As above, drawing u and z.
     [[nodiscard]] double rethinkHouseSalePrice(const HouseOfferRecord& sale) const;
@@ -149,8 +127,7 @@ private:
     [[nodiscard]] double getBTLAlternativeReturn() const;
     /// Annual financing cost of a mortgaged investment per unit of equity.
     [[nodiscard]] double getBTLFinancingCostRate(const MortgageAgreement& mortgage, double equity) const;
-    /// Expected house price growth over the next year: the long-term trend, damped or amplified,
-    /// plus a constant.
+    /// Expected price growth next year: the scaled long-term trend plus a constant.
     [[nodiscard]] double getLongTermHPAExpectation() const;
 
     Environment* env_;

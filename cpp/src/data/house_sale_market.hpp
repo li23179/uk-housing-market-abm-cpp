@@ -1,8 +1,8 @@
 #pragma once
 
 /// @file
-/// data.HouseSaleMarket: the reference sale and rental price of each house quality band, the
-/// quantiles at the middle of each band of log-normal house and rental price distributions.
+/// data.HouseSaleMarket: reference sale price and rent per quality band, the mid-band quantiles of
+/// log-normal price and rent distributions.
 
 #include <vector>
 
@@ -13,14 +13,11 @@ namespace housing::data {
 /// data.HouseSaleMarket: reference sale prices and rents per quality band.
 class HouseSaleMarket {
 public:
-    /// Uses HOUSE_PRICES_SCALE/SHAPE, RENTAL_PRICES_SCALE/SHAPE and derived N_QUALITIES. Throws
-    /// std::domain_error if a shape is not positive.
+    /// From HOUSE/RENTAL_PRICES_SCALE/SHAPE and N_QUALITIES; throws std::domain_error if a shape <= 0.
     explicit HouseSaleMarket(const config::Config& config);
 
-    /// Quantile (q + 0.5) / nQualities, q = 0 ... nQualities - 1, of the log-normal distribution
-    /// with this scale (mean of the log) and shape (standard deviation of the log), the
-    /// parameterisation of commons-math LogNormalDistribution. Computed with Boost.Math; agrees
-    /// with commons-math to about 1e-9 relative, the accuracy of commons-math's own solver.
+    /// Quantiles (q + 0.5) / nQualities of a log-normal (scale = mean of log, shape = sd of log),
+    /// by Boost.Math; within about 1e-9 of commons-math.
     [[nodiscard]] static std::vector<double> setupReferencePrices(double scale, double shape, int nQualities);
 
     /// Reference sale price of each quality band, cheapest first.

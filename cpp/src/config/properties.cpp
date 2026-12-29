@@ -64,8 +64,7 @@ std::uint32_t hexDigit(char c) {
     throw std::invalid_argument("malformed \\uXXXX escape in properties file");
 }
 
-/// Undo the format's escapes: \t \n \r \f, \uXXXX, and a backslash before any other
-/// character stands for that character.
+/// Undo the escapes: \t \n \r \f, \uXXXX, and \c for any other character c.
 std::string unescape(std::string_view raw) {
     std::string out;
     out.reserve(raw.size());

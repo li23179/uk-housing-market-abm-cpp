@@ -3,7 +3,8 @@
 This is a guide to the C++ port of the UK housing market agent-based model: what the code does,
 how it is organised, and how it passes each verification gate. [README.md](README.md) explains how
 to build and run it; [VERIFICATION.md](VERIFICATION.md) holds the full verification method and
-every result.
+every result. [OUTPUTS.md](OUTPUTS.md) describes every output file and how each indicator
+is computed.
 
 ---
 
@@ -31,12 +32,46 @@ the C++ is correct when its runs cannot be told apart statistically from Java's 
 | `src/config` | `housing.Config` | the `.properties` reader, every setting, derived parameters | 2 |
 | `src/utilities` | `utilities` | CSV reader, binned data, `Pdf` (density with inverse CDF), the 2-D priority queue the markets use | 2 |
 | `src/data` | `data` | input data loaders: age distribution, income given age, wealth given income, tax bands, reference prices | 3 |
-| `src/housing` | `housing` | the agents (`Household`, `HouseholdBehaviour`, `Bank`, `CentralBank`, `Government`, `Construction`, `Demographics`), houses, payment agreements, market records and the markets | 3–5 |
+| `src/housing/contracts` | `housing` | what agents and markets exchange: `House`, the seller interface `IHouseOwner`, payment agreements (mortgages, tenancies) and a household's `HousePayments` | 3 |
+| `src/housing/markets` | `housing` | the sale and rental markets, their offer and bid records, and `market_interfaces.hpp`: what agents need from the markets and the statistics | 5 |
+| `src/housing/agents` | `housing` | the agents (`Household`, `HouseholdBehaviour`, `Bank`, `CentralBank`, `Government`, `Construction`, `Demographics`) and the `Environment` that hands them the run's shared objects | 4 |
 | `src/collectors` | `collectors` | statistics (`HousingMarketStats`, `RentalMarketStats`, `HouseholdStats`, `CreditSupply`, `CoreIndicators`) and output files (`Recorder`, `TransactionRecorder`, `MicroDataRecorder`), with Java's number format | 6 |
 | `src/model` | `housing.Model` (main loop) | `ModelData` (inputs read once), `Simulation` (one run's world), `runModel` | 7 |
 | `tests/` | `src/test/java` | Catch2 tests, tagged by phase, and the Java reference fixture | all |
 
 Every function in `src/` has a `///` comment in its header (internal helpers in their `.cpp`).
+
+### Layers
+
+Each folder is a layer, built as its own library, and may use only the layers below it:
+
+```
+utilities → config → data → housing (contracts, markets, agents) → collectors → model → main
+                                                                    cli ────────────────┘
+```
+
+| Library | Folders | Links |
+|---|---|---|
+| `housing_utilities` | `src/utilities` | — |
+| `housing_cli` | `src/cli` | — |
+| `housing_config` | `src/config` | utilities |
+| `housing_data` | `src/data` | config, Boost.Math |
+| `housing_world` | `src/housing/{contracts,markets,agents}` | data |
+| `housing_collectors` | `src/collectors` | world, threads |
+| `housing_model` | `src/model` | collectors |
+| `housing_core` | all of the above (what the tests link) | model, cli |
+
+Inside `housing/`, `contracts` includes no other part of `housing/` (one of its functions,
+`RentalAgreement::invalidateLandlordRentalIncome`, is defined in `agents/household.cpp`, because
+it calls the landlord). Markets and agents call each
+other: households bid through `markets/market_interfaces.hpp`, and a market completes each sale or
+letting on the buying `Household`. That is why they share one library. Only market `.cpp` files
+may include agent headers, so the cycle stays in one place. A small buyer interface, like
+`IHouseOwner` for sellers, would remove it.
+
+The test `source_layers_respected` (`tests/check_layers.cmake`, labels `phase1` and `layers`)
+reads every file in `src/` and fails if any `#include` goes to a higher layer, or if a market
+header includes an agent header. A new folder must be added to the script before it passes.
 
 ## 3. How a run works
 
@@ -120,7 +155,7 @@ checks are organised into six levels.
 | 2 Random parts | Does each draw come from the right distribution? | KS and chi-square tests below the α = 0.001 critical value | passes, phases 2, 4, 5 |
 | 3 Whole model | Are the outputs equivalent in distribution to Java's? | every metric EQUIVALENT by TOST, 200 runs per side | 122 of 122 EQUIVALENT for v4.26, v0 and v4.0 |
 | 4 C++ against itself | Does a run depend only on its config and seed? | identical output | passes |
-| 5 Relational alignment | Do both models respond the same way to a policy change? | same sign; effect sizes equivalent | not built yet |
+| 5 Relational alignment | Do both models respond the same way to a policy change? | same sign; effect sizes equivalent | 60 of 60 EQUIVALENT, none of opposite sign (v4.26: 4 policy experiments × 15 core indicators) |
 
 ### Level 0: build hygiene
 
@@ -274,7 +309,7 @@ a log scale (`scripts/python/cpp_port/dashboard_kpi_equivalence.py`; VERIFICATIO
 | 7 Main loop | Level 3, Level 4, Level 5 | passed |
 | 8 Backend switch | dashboard (local mode) on the C++ model; its KPIs EQUIVALENT | passed |
 | 9 Parallel seeds | Level 4 with 1, 2 and N threads; TSan clean | passed |
-| 10 Optimisation | Levels 3 and 5 again after each optimisation | to do |
+| 10 Optimisation | output byte-identical to phase 9 (`same_output.py`), so Levels 3 and 5 carry over; otherwise Levels 3 and 5 again | in progress |
 
 Before any optimisation the C++ model is 1.2 to 1.6 times faster than Java for 1,000 to 20,000
 households over 2,000 months and uses a fifth to a tenth of the memory; at 50,000 households its
@@ -282,3 +317,10 @@ run time grows faster with population than Java's and the two are level, which i
 for phase 10 (`scripts/python/cpp_port/benchmark_population.py`). With `-threads 8`, 8 full runs
 take 34 s instead of 80 s; 8 separate processes take 28 s, so threads in one process are the
 second target.
+
+Phase 10 so far (faster deaths and market clearing, no `dynamic_cast` on payment agreements,
+link-time optimisation, a sorted vector for each household's payments) leaves every output file
+byte-identical and makes 8 full runs take about 52 s on 1 thread (77.7 s for the phase 9 build on the
+same machine), about 20.5 s on 8 threads and about 17.4 s as 8 processes. Threads still trail
+processes: the profile shows no lock contention but about 20% more CPU time, from the runs
+sharing one heap.

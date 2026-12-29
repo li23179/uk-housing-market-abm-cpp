@@ -10,7 +10,7 @@
 #include <stdexcept>
 #include <string>
 
-#include "housing/housing_market.hpp"
+#include "housing/markets/housing_market.hpp"
 #include "support/reference_data.hpp"
 
 namespace housing::test {

@@ -1,9 +1,7 @@
 #include "collectors/credit_supply.hpp"
 
-#include <algorithm>
-
-#include "housing/bank.hpp"
-#include "housing/payment_agreement.hpp"
+#include "housing/agents/bank.hpp"
+#include "housing/contracts/payment_agreement.hpp"
 
 namespace housing::collectors {
 

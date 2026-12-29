@@ -48,9 +48,7 @@ struct ParseResult {
 /// Parses the arguments that follow the program name. `now` is used for the default output folder.
 ParseResult parse(const std::vector<std::string>& args, std::chrono::system_clock::time_point now);
 
-/// Default output folder for a given time: "Results/<UTC time to the microsecond>Z/", as in
-/// Java's "Results/" + Instant.now().toString().replace(":", "-") + "/" but always with 6 digits
-/// after the seconds.
+/// Default output folder: "Results/<UTC time to the microsecond>Z/", as Java (':' replaced by '-').
 std::string defaultOutputFolder(std::chrono::system_clock::time_point now);
 
 /// The help text's lines for -threads, which Java's does not have.
@@ -59,8 +57,7 @@ inline constexpr std::string_view kThreadsHelp =
     "                       each on its own thread (C++ model only). By\n"
     "                       default 1. Results do not depend on it.\n";
 
-/// Usage text: the Java model's commons-cli HelpFormatter output, byte for byte, with
-/// kThreadsHelp after the last of Java's options.
+/// Usage text: Java's help output byte for byte, then kThreadsHelp.
 std::string_view helpText();
 
 } // namespace housing::cli

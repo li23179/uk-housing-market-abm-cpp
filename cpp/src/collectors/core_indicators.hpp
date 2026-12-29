@@ -1,12 +1,9 @@
 #pragma once
 
 /// @file
-/// collectors.CoreIndicators: the Bank of England's core indicators for housing tools ("The
-/// Financial Policy Committee's power over housing tools", February 2015, Table A), computed from
-/// the other collectors. Flows are averaged over the rolling window; stocks are this month's.
-///
-/// Java reads the number of households from Model.households; here it is the number HouseholdStats
-/// counted this month, the same number.
+/// collectors.CoreIndicators: the Bank of England's core indicators for housing tools (FPC, 2015,
+/// Table A), from the other collectors. Flows are averaged over the rolling window; stocks are
+/// this month's. See OUTPUTS.md for each formula.
 
 #include <cstdint>
 #include <vector>
@@ -74,19 +71,16 @@ private:
     const housing::Bank* bank_;
 };
 
-/// The mean of the values at and above the median of all the months' values together (Java
-/// sorts them and takes those from position size / 2 on); NaN if there are none.
+/// Mean of the pooled values from the median up (sorted, from size / 2); NaN if none.
 [[nodiscard]] double meanAboveMedian(const std::vector<std::vector<double>>& months);
 
 /// Sum of the sums over sum of the counts; NaN if the counts sum to zero.
 [[nodiscard]] double meanOfSums(const std::vector<double>& sums, const std::vector<std::int32_t>& counts);
 
-/// The mean of integers as Java's CoreIndicators.getMean computes it: an integer sum divided by
-/// the integer count, so the fraction is dropped; NaN if there are none.
+/// Integer sum / integer count, fraction dropped, as Java's getMean; NaN if none.
 [[nodiscard]] double integerMean(const std::vector<std::int32_t>& values);
 
-/// A double converted to int as Java's (int) cast does: towards zero, NaN to 0, and out-of-range
-/// values to the nearest end of the range.
+/// Java's (int) cast: towards zero, NaN to 0, saturating at the int range.
 [[nodiscard]] std::int32_t toInt32(double x) noexcept;
 
 }  // namespace housing::collectors

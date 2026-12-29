@@ -7,7 +7,7 @@
 #include "collectors/credit_supply.hpp"
 #include "collectors/household_stats.hpp"
 #include "collectors/housing_market_stats.hpp"
-#include "housing/bank.hpp"
+#include "housing/agents/bank.hpp"
 
 namespace housing::collectors {
 

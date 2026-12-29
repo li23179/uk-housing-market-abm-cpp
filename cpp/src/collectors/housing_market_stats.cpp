@@ -4,8 +4,8 @@
 #include <cmath>
 
 #include "collectors/transaction_recorder.hpp"
-#include "housing/house.hpp"
-#include "housing/household.hpp"
+#include "housing/agents/household.hpp"
+#include "housing/contracts/house.hpp"
 
 namespace housing::collectors {
 

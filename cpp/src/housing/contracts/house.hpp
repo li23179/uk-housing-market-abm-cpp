@@ -1,14 +1,8 @@
 #pragma once
 
 /// @file
-/// housing.House: a house, its quality band, owner and resident, and its records on the sale and
-/// rental markets.
-///
-/// Java numbers houses from a static counter (++id_pool, so the first house is 1) reset at the
-/// start of each simulation. Here the id is passed in: whoever creates houses for a run keeps
-/// the counter, so runs on different threads never share one.
-///
-/// All pointers are non-owning; null means none (Java null).
+/// housing.House: quality band, owner, resident and market records. The id is passed in (Java: a
+/// static counter), so runs never share one. Pointers are non-owning; null means none.
 
 #include <cstdint>
 
@@ -54,8 +48,7 @@ private:
     std::int32_t quality_;
 };
 
-/// Orders houses by id, as Java's TreeMap<House, ...> does (Household keeps its houses in one, and
-/// iterates over them in this order).
+/// Orders houses by id, as Java's TreeMap<House, ...> (a household's houses are visited in this order).
 struct HouseIdLess {
     /// a->id < b->id.
     bool operator()(const House* a, const House* b) const noexcept { return a->id < b->id; }

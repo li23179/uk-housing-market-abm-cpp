@@ -2,9 +2,9 @@
 
 #include "collectors/housing_market_stats.hpp"
 #include "collectors/micro_data_recorder.hpp"
-#include "housing/house.hpp"
-#include "housing/household.hpp"
-#include "housing/payment_agreement.hpp"
+#include "housing/agents/household.hpp"
+#include "housing/contracts/house.hpp"
+#include "housing/contracts/payment_agreement.hpp"
 
 namespace housing::collectors {
 

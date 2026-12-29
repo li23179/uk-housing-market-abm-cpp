@@ -1,19 +1,14 @@
 #pragma once
 
 /// @file
-/// collectors.HouseholdStats: households by type and housing situation, their incomes, cash
-/// outflows and wealth, the stock rental yield, and the bids above the average price; it also
-/// writes the households' micro data in sampled months.
-///
-/// Java reads the housing stock (Model.construction) and the number of households whenever asked;
-/// here record() keeps both, as they stand when the month's statistics are taken (neither changes
-/// between then and the month's output).
+/// collectors.HouseholdStats: households by type and tenure, incomes, cash flows, wealth, the
+/// stock rental yield and bids above the average price; also writes the micro data.
 
 #include <cstdint>
 
 #include "config/config.hpp"
-#include "housing/environment.hpp"
-#include "housing/market_interfaces.hpp"
+#include "housing/agents/environment.hpp"
+#include "housing/markets/market_interfaces.hpp"
 
 namespace housing::collectors {
 
@@ -30,12 +25,10 @@ public:
     /// Where micro data are written (Java: Model.microDataRecorder). Not owned; null for none.
     void setMicroDataRecorder(MicroDataRecorder* recorder) noexcept { microDataRecorder_ = recorder; }
 
-    /// Start of a simulation: no cash flows or wealth counted
-    /// (a new object starts there; call init() only to restart a simulation on the same object).
+    /// Restart: no cash flows or wealth counted.
     void init();
 
-    /// End of a month (after both markets have cleared): go through every household, and pass this
-    /// month's counters on to the values reported.
+    /// End of a month: count every household and publish this month's counters.
     void record(std::int32_t housingStock);
 
     //----- HouseholdStatsSink -----//

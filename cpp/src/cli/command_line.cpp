@@ -8,16 +8,14 @@ namespace housing::cli {
 
 namespace {
 
-// The four options the Java model defines, and -threads. Java writes them as single-dash names
-// ("-configFile"), so they are matched as whole tokens here.
+// Java's four options, and -threads; single-dash names matched as whole tokens.
 constexpr std::string_view kConfigFileOption = "-configFile";
 constexpr std::string_view kOutputFolderOption = "-outputFolder";
 constexpr std::string_view kDevOption = "-dev";
 constexpr std::string_view kHelpOption = "-help";
 constexpr std::string_view kThreadsOption = "-threads";
 
-/// True if the token is one of the options above. Used to decide whether the token after an
-/// option that takes a value is its value or the next option (commons-cli makes the same decision).
+/// True if the token is one of the options above (so not the value of the previous option).
 bool isKnownOption(std::string_view token) {
     return token == kConfigFileOption || token == kOutputFolderOption || token == kDevOption ||
            token == kHelpOption || token == kThreadsOption;
@@ -34,8 +32,7 @@ std::int32_t parseThreads(std::string_view value) {
 } // namespace
 
 std::string defaultOutputFolder(std::chrono::system_clock::time_point now) {
-    // ISO 8601 UTC time, to the microsecond (the finest every platform's clock offers), with '-'
-    // instead of ':' because ':' is not allowed in Windows folder names.
+    // ISO 8601 UTC time to the microsecond, '-' for ':' (not allowed in Windows folder names).
     return std::format("Results/{:%Y-%m-%dT%H-%M-%S}Z/", std::chrono::floor<std::chrono::microseconds>(now));
 }
 
@@ -45,8 +42,7 @@ ParseResult parse(const std::vector<std::string>& args, std::chrono::system_cloc
     bool haveOutputFolder = false;
     bool haveThreads = false;
 
-    // Walk through the arguments left to right. Options that take a value consume the next token
-    // too (hence ++i below). The first error stops parsing, as in commons-cli.
+    // Left to right; an option with a value also takes the next token. The first error stops.
 
     for (std::size_t i = 0; i < args.size(); ++i) {
         const std::string& token = args[i];
@@ -77,8 +73,7 @@ ParseResult parse(const std::vector<std::string>& args, std::chrono::system_cloc
         } else if (token == kHelpOption) {
             result.arguments.help = true;
         } else if (token.size() > 1 && token.front() == '-') {
-            // Looks like an option but is not one of ours (this also covers "--help" and
-            // "-configFile=x", which Java rejects too). A lone "-" is not an option.
+            // An unknown option (also "--help" and "-configFile=x", as Java); a lone "-" is not one.
             result.error = "Unrecognized option: " + token;
             return result;
         }
@@ -100,9 +95,7 @@ ParseResult parse(const std::vector<std::string>& args, std::chrono::system_cloc
 }
 
 std::string_view helpText() {
-    // Copied verbatim from the Java model's output (including its "contentinside" typo), then the
-    // -threads lines; checked against tests/fixtures/java_help.txt, which was captured from
-    // `housing.Model -help`.
+    // Java's help text verbatim (typo included; see tests/fixtures/java_help.txt), then -threads.
     static const std::string text = std::string(
         "usage: spatial-housing-model\n"
         " -configFile <arg>     Configuration file to be used (address within\n"

@@ -3,21 +3,9 @@
 /// @file
 /// utilities.BinnedDataDouble: BinnedData<double> read from a "{bin min, bin max, value}" CSV file.
 ///
-/// Like Java, it keeps explicit per-bin edges only when the file really uses variable-width bins
-/// (some lower edge differs by more than 1e-9 from first edge + i * first width); otherwise it
-/// falls back to the first-edge-plus-width representation, ignoring the file's printed upper
-/// edges, so old input files keep their historical interpretation. A file with a single record
-/// keeps its explicit edges (Java's check needs two).
-///
-/// Differences from Java, all on inputs that break the Java model as well:
-///   * a file that cannot be read throws std::runtime_error (Java prints the IOException and
-///     continues with an empty object, which then fails on first use);
-///   * an empty line, or a file of nothing but comment lines, throws std::runtime_error (Java
-///     throws StringIndexOutOfBounds / NullPointerException);
-///   * a record with fewer than three fields throws std::out_of_range, a non-number
-///     std::invalid_argument (the same failures as Java, with C++ exception types).
-/// Java also loses its place if a comment line is longer than BufferedReader.mark(1000) allows;
-/// this reader has no such limit.
+/// As Java, explicit bin edges are kept only if the bins really differ in width (by more than
+/// 1e-9); otherwise first edge + width is used and the file's upper edges are ignored. Unreadable
+/// files, empty lines and malformed records throw (Java fails later, less clearly).
 
 #include <filesystem>
 #include <string_view>
@@ -52,8 +40,7 @@ public:
 
     /// Upper edge of the last bin (explicit, if the file has variable-width bins).
     [[nodiscard]] double getSupportUpperBound() const override;
-    /// The value of the bin containing val, searching explicit edges when there are any; clamped
-    /// outside the support like BinnedData::getBinAt.
+    /// The value of the bin containing val (explicit edges if any); clamped like BinnedData::getBinAt.
     [[nodiscard]] const double& getBinAt(double val) const override;
 
 private:

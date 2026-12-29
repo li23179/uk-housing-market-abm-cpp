@@ -1,20 +1,10 @@
 #pragma once
 
 /// @file
-/// housing.Model: the main loop. A run builds its world (agents, markets, collectors and the
-/// run's output files), then steps it month by month, writing each month's results.
-///
-/// Differences from Java, by design:
-///   * Java keeps one world in static fields of Model, reuses it for every run and resets it with
-///     Model.init(). Here each run builds its own world (Simulation), and nothing is shared
-///     between runs except read-only input data (ModelData) and the files that hold every run
-///     (Recorder). Runs are therefore independent of each other, and can run on separate threads
-///     (phase 9).
-///   * The generator is std::mt19937_64 seeded with the run's seed (Java: commons-math's
-///     MersenneTwister), so the same seed gives other numbers than Java's; results are compared
-///     with Java's statistically (VERIFICATION.md, Level 3).
-///   * The markets do not know the transaction recorder: the run writes each clearing's bid-up
-///     counts after clearMarket (Java's markets write them at the end of clearMarket).
+/// housing.Model: the main loop. Each run builds its own world (Simulation) and steps it month by
+/// month. Unlike Java, which reuses one static world, runs share only read-only inputs and the
+/// core indicator files, so they can run on separate threads. The generator is std::mt19937_64,
+/// so results match Java statistically, not by seed.
 
 #include <cstdint>
 #include <iosfwd>
@@ -32,13 +22,13 @@
 #include "data/demographics.hpp"
 #include "data/government.hpp"
 #include "data/house_sale_market.hpp"
-#include "housing/bank.hpp"
-#include "housing/central_bank.hpp"
-#include "housing/construction.hpp"
-#include "housing/demographics.hpp"
-#include "housing/environment.hpp"
-#include "housing/government.hpp"
-#include "housing/housing_market.hpp"
+#include "housing/agents/bank.hpp"
+#include "housing/agents/central_bank.hpp"
+#include "housing/agents/construction.hpp"
+#include "housing/agents/demographics.hpp"
+#include "housing/agents/environment.hpp"
+#include "housing/agents/government.hpp"
+#include "housing/markets/housing_market.hpp"
 
 namespace housing::model {
 
@@ -58,9 +48,8 @@ struct ModelData {
     return static_cast<std::int64_t>(baseSeed) + nRun - 1;
 }
 
-/// One run's world: what Java's Model holds between two calls of Model.init(). Construction
-/// opens the run's own output files (transactions, bid-up counts, micro data); finishRun closes
-/// them. Agents hold references into it, so it is neither copied nor moved.
+/// One run's world. Opens the run's output files; finishRun closes them. Agents hold references
+/// into it, so it is neither copied nor moved.
 class Simulation {
 public:
     /// Build run nRun's world with its generator seeded by `seed`, and open its own output files.
@@ -104,8 +93,7 @@ public:
     [[nodiscard]] const HouseRentalMarket& rentalMarket() const noexcept { return rentalMarket_; }
 
 private:
-    /// Clear one market: record bids and offers, clear, write the bid-up counts (if recorded),
-    /// then record the results.
+    /// Clear one market between its statistics' records (and write its bid-up counts).
     void clear(HousingMarket& market, collectors::HousingMarketStats& stats);
 
     // Declaration order is construction order: each member is built from those above it.
@@ -133,16 +121,9 @@ private:
     collectors::MicroDataRecorder microDataRecorder_;
 };
 
-/// Java's Model.main once the arguments are handled: config.N_SIMS runs of months 0 to
-/// config.N_STEPS (inclusive, as Java), each with its output in outputFolder (a prefix of every
-/// file name, ending with a separator). Progress lines ("Simulation: 1, time: 0", every 100
-/// months) go to progress.
-///
-/// Up to `threads` runs (at least 1) run at the same time, each on its own thread; Java runs one
-/// after the other. The output files do not depend on the number of threads: each run has its own
-/// world and generator, and the core indicator files get their lines in run order. Only the order
-/// of the progress lines does. If a run throws, the runs not yet started are not started, the
-/// others stop at their next month, and the first exception is rethrown.
+/// N_SIMS runs of months 0 to N_STEPS, output in outputFolder, progress lines every 100 months.
+/// Up to `threads` runs at once; the files do not depend on the thread count (only the order of
+/// progress lines does). If a run throws, the others stop and the first exception is rethrown.
 void runModel(const config::Config& config, const std::string& outputFolder, std::ostream& progress,
               std::int32_t threads = 1);
 

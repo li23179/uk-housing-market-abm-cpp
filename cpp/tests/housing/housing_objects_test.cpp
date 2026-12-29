@@ -11,9 +11,9 @@
 #include <optional>
 #include <vector>
 
-#include "housing/house.hpp"
-#include "housing/housing_market_record.hpp"
-#include "housing/payment_agreement.hpp"
+#include "housing/contracts/house.hpp"
+#include "housing/contracts/payment_agreement.hpp"
+#include "housing/markets/housing_market_record.hpp"
 #include "utilities/priority_queue_2d.hpp"
 
 using namespace housing;

@@ -1,9 +1,8 @@
 #pragma once
 
 /// @file
-/// data.EmploymentIncome: the distribution of (log) gross employment income conditional on age,
-/// read from config.DATA_INCOME_GIVEN_AGE, and the income of a household of a given age at a
-/// given income percentile.
+/// data.EmploymentIncome: log gross employment income given age (DATA_INCOME_GIVEN_AGE), and the
+/// income at a given age and percentile.
 
 #include <cstdint>
 #include <filesystem>
@@ -39,19 +38,14 @@ private:
 /// Gross employment income given age and income percentile.
 class EmploymentIncome {
 public:
-    /// Reads config.DATA_INCOME_GIVEN_AGE; the income floor is config.GOVERNMENT_MONTHLY_INCOME_SUPPORT
-    /// times the months in a year.
+    /// Reads DATA_INCOME_GIVEN_AGE; the floor is 12 x GOVERNMENT_MONTHLY_INCOME_SUPPORT.
     explicit EmploymentIncome(const config::Config& config);
 
-    /// Read an income-given-age file: a header line, then "age min, age max, log income min,
-    /// log income max, probability" records, grouped by age band. Throws std::runtime_error if the
-    /// file cannot be read or holds no records, std::invalid_argument / std::out_of_range for a
-    /// malformed record (Java prints an error and continues with whatever it had read).
+    /// Read a header, then "age min, age max, log income min, log income max, probability" records
+    /// grouped by age band. Throws on an unreadable, empty or malformed file.
     [[nodiscard]] static IncomeGivenAgeData loadGrossEmploymentIncomePdfGivenAge(const std::filesystem::path& file);
 
-    /// Annual gross employment income of a household of age boundAge (clamped to the data's age
-    /// range) at the given income percentile (0 <= p < 1), never below the government income
-    /// support.
+    /// Annual gross income at this age (clamped to the data) and percentile, at least the income support.
     [[nodiscard]] double getAnnualGrossEmploymentIncome(double boundAge, double incomePercentile) const;
 
 private:

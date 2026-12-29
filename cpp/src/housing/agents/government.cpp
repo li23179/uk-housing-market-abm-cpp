@@ -1,4 +1,4 @@
-#include "housing/government.hpp"
+#include "housing/agents/government.hpp"
 
 #include <algorithm>
 
@@ -24,8 +24,7 @@ double Government::class1NICsDue(double grossIncome) const {
 
 double Government::bandedPercentage(double taxableIncome, const std::vector<double>& bands,
                                     const std::vector<double>& rates, double untaxedAllowance) {
-    // For each band, charge the extra rate (this band's rate minus the previous one) on the income
-    // above the band's threshold
+    // Each band adds its rate increase on the income above its threshold
     double lastRate = 0.0;
     double tax = 0.0;
     for (std::size_t i = 0; i < bands.size() && taxableIncome > bands[i] + untaxedAllowance; ++i) {

@@ -1,13 +1,13 @@
-#include "housing/housing_market.hpp"
+#include "housing/markets/housing_market.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <limits>
 #include <stdexcept>
 
-#include "housing/house.hpp"
-#include "housing/house_owner.hpp"
-#include "housing/household.hpp"
+#include "housing/agents/household.hpp"
+#include "housing/contracts/house.hpp"
+#include "housing/contracts/house_owner.hpp"
 
 namespace housing {
 
@@ -85,8 +85,7 @@ void HousingMarket::clearMarket() {
 void HousingMarket::matchBidsWithOffers() {
     for (HouseBidderRecord* bid : bids_) {
         HouseOfferRecord* offer = getBestOffer(*bid);
-        // A bid that cannot afford anything, or whose best offer is the bidder's own house, falls
-        // through; the household bids again next month
+        // No affordable offer, or only the bidder's own house: it bids again next month
         if (offer != nullptr && offer->getHouse().owner != static_cast<IHouseOwner*>(bid->getBidder())) {
             if (offer->getMatchedBids().empty()) matchedOffers_.push_back(offer);
             offer->matchWith(*bid);
@@ -108,8 +107,7 @@ void HousingMarket::clearMatches() {
             // Several bids: first bid the price up
             double salePrice = offer.getPrice();
             if (config_->BIDUP > 1.0) {
-                // Bidders "trickle up" to dearer offers, giving unrealistically many bids per
-                // offer, so the bid-ups use the order of magnitude of the number of bids
+                // Bids "trickle up" to dearer offers, so bid-ups scale with the log of the bid count
                 const std::int32_t rescaledNBids = std::max(static_cast<std::int32_t>(std::log10(nBids)), 1);
                 // The probability that two consecutive bids are at least a week apart
                 double pSuccessfulBid =
@@ -120,8 +118,7 @@ void HousingMarket::clearMatches() {
                 addNBidUps(nBidUps);
                 salePrice = offer.getPrice() * std::pow(config_->BIDUP, nBidUps);
             }
-            // ...then choose a bid at or above the new price: a random one if there are several,
-            // or the highest bid, at its own price, if all are below
+            // ...then a random bid at or above the new price wins (or the highest, at its own price)
             std::sort(matched.begin(), matched.end(), HouseBidderRecord::PComparator{});  // highest last
             const auto nMatched = nBids;
             while (nBids > 0 && matched[static_cast<std::size_t>(nBids - 1)]->getPrice() >= salePrice) --nBids;

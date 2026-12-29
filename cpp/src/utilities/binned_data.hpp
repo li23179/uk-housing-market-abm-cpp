@@ -1,15 +1,10 @@
 #pragma once
 
 /// @file
-/// utilities.BinnedData<D>: a list of values, one per bin, plus the first bin's lower edge and a
-/// common bin width.
+/// utilities.BinnedData<D>: one value per bin, a first bin edge and a common bin width.
 ///
-/// getBinAt keeps a quirk of the Java code on purpose: it clamps values below the support to the
-/// first bin and values ABOVE the upper bound to the last bin, but a value exactly equal to the
-/// upper bound computes the index size() and throws std::out_of_range (Java throws
-/// IndexOutOfBoundsException). The model never asks for that value; keeping Java's behaviour
-/// means a change in how the model uses this class shows up as an error, not a silent shift.
-/// A NaN value, or a zero bin width, also throws (Java would return the first bin).
+/// Java quirk, kept: getBinAt clamps values outside the support, but a value exactly at the upper
+/// bound throws std::out_of_range. NaN or a zero width also throws.
 
 #include <cstddef>
 #include <cstdint>
@@ -40,8 +35,7 @@ public:
     /// The common bin width.
     [[nodiscard]] double getBinWidth() const noexcept { return binWidth_; }
 
-    /// The value of the bin containing val, clamped to the first/last bin outside the support
-    /// (but see the file comment for val == upper bound).
+    /// The value of the bin containing val, clamped outside the support (see the file comment).
     [[nodiscard]] virtual const D& getBinAt(double val) const {
         if (val < firstBinMin_) return get(0);
         if (val > getSupportUpperBound()) return get(size() - 1);

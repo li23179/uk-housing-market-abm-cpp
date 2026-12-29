@@ -1,4 +1,4 @@
-#include "housing/bank.hpp"
+#include "housing/agents/bank.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -68,8 +68,7 @@ void Bank::step(std::int32_t totalPopulation) {
 }
 
 void Bank::resetMonthlyCounters() {
-    // Next month's allowance of approvals in principle over the soft LTI limit. If the central bank
-    // allows the same fraction for first-time buyers and home movers, they share one quota.
+    // Next month's quota over the soft LTI limit (one shared quota if FTB and HM fractions are equal)
     if (centralBank_->getFirstTimeBuyerMaxFracOverSoftMaxLTI() == centralBank_->getHomeMoverMaxFracOverSoftMaxLTI()) {
         maxFracFTBProspecOverSoftMaxLTI_ = getNextMaxFracProspecOverSoftMaxLTI(
             ftbOverSoftMaxLTI_.accumulated + hmOverSoftMaxLTI_.accumulated,
@@ -206,8 +205,7 @@ MortgageAgreement Bank::requestApproval(const Borrower& borrower, double housePr
         approval.principal = 0.0;
     }
 
-    // Down payment: at least the price not covered by the loan, more if the household wants to
-    // put down more and can (home movers sell before they buy, so only cash counts)
+    // Down payment: at least what the loan does not cover, more if wanted and affordable (cash only)
     approval.downPayment = housePrice - approval.principal;
     const double liquidWealth = borrower.bankBalance;
     desiredDownPayment = std::min({std::max(desiredDownPayment, 0.0), housePrice, liquidWealth});

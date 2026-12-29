@@ -2,7 +2,6 @@
 
 #include <cmath>
 #include <stdexcept>
-#include <string>
 
 #include "utilities/csv.hpp"
 #include "utilities/parse_number.hpp"
@@ -62,8 +61,7 @@ IncomeGivenAgeData EmploymentIncome::loadGrossEmploymentIncomePdfGivenAge(const 
     if (records.size() < 2) throw std::runtime_error("No income given age data in " + file.string());
 
     IncomeGivenAgeData data;
-    // The first record sets the first age band and the income bin minimum and width, shared by
-    // every age band...
+    // The first record sets the first age band and the income bins every band shares...
     const utilities::CsvRecord& first = records[1];
     double lastAgeBinMin = number(first, kAgeMinCol);
     double lastAgeBinMax = number(first, kAgeMaxCol);

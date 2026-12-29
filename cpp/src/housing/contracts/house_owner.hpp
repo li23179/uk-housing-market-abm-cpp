@@ -1,8 +1,7 @@
 #pragma once
 
 /// @file
-/// housing.IHouseOwner: what the sale and rental markets need from a seller or landlord, so that
-/// households and the construction sector can both sell and let houses.
+/// housing.IHouseOwner: what the markets need from a seller or landlord (households, construction).
 
 #include <memory>
 

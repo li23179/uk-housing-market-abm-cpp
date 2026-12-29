@@ -1,33 +1,19 @@
 #pragma once
 
 /// @file
-/// utilities.PriorityQueue2D: a 2-dimensional priority queue. Items have two unrelated orderings,
-/// X and Y; for a given boundary p, peek(p) returns the Y-greatest item that is not X-greater
-/// than p. Used by the housing markets with X = price and Y = quality or yield.
+/// utilities.PriorityQueue2D: items with two orderings, X and Y; peek(p) returns the Y-greatest
+/// item not X-greater than p. The markets use X = price, Y = quality or yield.
 ///
-/// As in Java it holds two ordered sets (std::set in place of TreeSet):
-///   * xySorted: all items, ascending X, then descending Y for equal X, then by id;
-///   * uncovered: the items no other item beats (X-less while Y-greater or equal), ordered by X.
-/// Every operation follows the Java code step by step, including the set semantics that decide
-/// which items survive ties: an insert into a set that already holds an equivalent item (same X
-/// in `uncovered`) is ignored, and erasing by value removes whichever item is equivalent.
-///
-/// The Comparator type supplies three three-way comparisons (results of operator<=>, or any
-/// value that compares with 0), like PriorityQueue2D.XYComparator:
-///   XYCompare(const E&, const E&)  // X, then reverse Y, then id; never equal for distinct items
-///   XCompare(const E&, const E&)
-///   YCompare(const E&, const E&)
-/// E is copied into both sets, so it is normally a pointer to the market record.
-///
-/// Java's iterator throws ConcurrentModificationException if the queue is changed other than
-/// through the iterator during iteration; here that is undefined, as for any std::set iterator.
+/// As Java, two sets: all items by X (then reverse Y, then id), and the "uncovered" items no other
+/// item beats, by X. Java's set semantics on ties are kept (an equivalent insert is ignored), as
+/// they decide which offers survive. Comparator provides three-way XYCompare, XCompare, YCompare;
+/// E is normally a pointer to a market record.
 
 #include <cstdint>
 #include <iterator>
 #include <optional>
 #include <set>
 #include <stdexcept>
-#include <utility>
 
 namespace housing::utilities {
 
@@ -51,8 +37,7 @@ public:
     explicit PriorityQueue2D(Comparator comparator = Comparator())
         : comparator_(comparator), xySortedElements_(XYLess{comparator}), uncoveredElements_(XLess{comparator}) {}
 
-    /// Iterator through the XY-sorted elements, Java style, whose remove() also takes the element
-    /// out of the uncovered set.
+    /// Java-style iterator over the XY-sorted elements; remove() takes the element out of both sets.
     class Iter {
     public:
         /// Elements left.
@@ -140,8 +125,7 @@ public:
     [[nodiscard]] auto end() const noexcept { return xySortedElements_.end(); }
 
 private:
-    /// Removing an uncovered element may uncover others: those lying in the XY-sorted set strictly
-    /// between the removed element and the next uncovered element.
+    /// Uncover the elements between a removed uncovered element and the next uncovered one.
     void removeFromUncovered(const E& element) {
         // If element is not uncovered, do nothing
         if (uncoveredElements_.erase(element) == 0) return;

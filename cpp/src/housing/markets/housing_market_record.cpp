@@ -1,8 +1,8 @@
-#include "housing/housing_market_record.hpp"
+#include "housing/markets/housing_market_record.hpp"
 
 #include <iostream>
 
-#include "housing/house.hpp"
+#include "housing/contracts/house.hpp"
 
 namespace housing {
 

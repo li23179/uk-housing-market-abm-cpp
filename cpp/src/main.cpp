@@ -13,19 +13,15 @@
 
 namespace {
 
-// Exit codes, as the Java model's: 0 success (also when the user declines to erase the output
-// folder), 1 an argument error or a failure (Java: an uncaught exception).
+// Exit codes as Java: 0 success (or the user declined to erase the folder), 1 error.
 constexpr int kExitOk = 0;
 constexpr int kExitFailure = 1;
 
 namespace fs = std::filesystem;
 
-/// The end of Java's Model.handleInputArguments: prepare the output folder and copy the config
-/// into it. Returns false if the user declines to erase an existing folder.
-///
-/// As Java: an existing folder is erased only after the user answers yes (or y), and with -dev it
-/// is neither asked about nor erased (files are overwritten as they are written). Failures to
-/// clean the folder or copy the config are reported and the run goes on.
+/// Prepare the output folder and copy the config into it (Java's handleInputArguments). An existing
+/// folder is erased only if the user answers yes; with -dev it is kept and overwritten. Returns
+/// false if the user declines.
 bool prepareOutputFolder(const housing::cli::Arguments& arguments) {
     const fs::path folder(arguments.outputFolder);
     std::error_code error;

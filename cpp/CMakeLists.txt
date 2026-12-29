@@ -87,32 +87,62 @@ target_include_directories(housing_boost_math SYSTEM INTERFACE ${boost_math_SOUR
 target_compile_definitions(housing_boost_math INTERFACE BOOST_MATH_STANDALONE=1)
 
 #--------------------------------------------------------------------------------------------------
-# Model library (everything except main) and the executable
+# Model libraries, one per layer (ARCHITECTURE.md, section 2). Each links only the layers below it:
+#
+#   utilities -> config -> data -> world (housing/contracts, markets, agents) -> collectors -> model
+#   cli stands alone; main links cli, config and model.
+#
+# tests/check_layers.cmake (the layers test) fails if a file includes a header of a higher layer.
 #--------------------------------------------------------------------------------------------------
-add_library(housing_core
-    src/cli/command_line.cpp
+find_package(Threads REQUIRED)
+
+# A library of the model: its sources, the project's compiler options and the src/ include root
+function(housing_add_layer name)
+    add_library(${name} ${ARGN})
+    target_include_directories(${name} PUBLIC src)
+    target_link_libraries(${name} PUBLIC housing_options)
+endfunction()
+
+housing_add_layer(housing_utilities
     src/utilities/parse_number.cpp
     src/utilities/csv.cpp
     src/utilities/binned_data_double.cpp
-    src/utilities/pdf.cpp
+    src/utilities/pdf.cpp)
+
+housing_add_layer(housing_cli
+    src/cli/command_line.cpp)
+
+housing_add_layer(housing_config
     src/config/properties.cpp
-    src/config/config.cpp
+    src/config/config.cpp)
+target_link_libraries(housing_config PUBLIC housing_utilities)
+
+housing_add_layer(housing_data
     src/data/demographics.cpp
     src/data/employment_income.cpp
     src/data/wealth.cpp
     src/data/government.cpp
-    src/data/house_sale_market.cpp
-    src/housing/payment_agreement.cpp
-    src/housing/housing_market_record.cpp
-    src/housing/government.cpp
-    src/housing/central_bank.cpp
-    src/housing/bank.cpp
-    src/housing/environment.cpp
-    src/housing/household_behaviour.cpp
-    src/housing/household.cpp
-    src/housing/construction.cpp
-    src/housing/demographics.cpp
-    src/housing/housing_market.cpp
+    src/data/house_sale_market.cpp)
+target_link_libraries(housing_data PUBLIC housing_config housing_boost_math)
+
+# The simulated world. One library, because agents and markets call each other: households bid on
+# the markets (through markets/market_interfaces.hpp) and the markets complete each sale or letting
+# on the buying Household.
+housing_add_layer(housing_world
+    src/housing/contracts/payment_agreement.cpp
+    src/housing/markets/housing_market_record.cpp
+    src/housing/markets/housing_market.cpp
+    src/housing/agents/government.cpp
+    src/housing/agents/central_bank.cpp
+    src/housing/agents/bank.cpp
+    src/housing/agents/environment.cpp
+    src/housing/agents/household_behaviour.cpp
+    src/housing/agents/household.cpp
+    src/housing/agents/construction.cpp
+    src/housing/agents/demographics.cpp)
+target_link_libraries(housing_world PUBLIC housing_data)
+
+housing_add_layer(housing_collectors
     src/collectors/output_format.cpp
     src/collectors/housing_market_stats.cpp
     src/collectors/household_stats.cpp
@@ -120,12 +150,19 @@ add_library(housing_core
     src/collectors/core_indicators.cpp
     src/collectors/transaction_recorder.cpp
     src/collectors/micro_data_recorder.cpp
-    src/collectors/recorder.cpp
-    src/model/model.cpp
-)
-target_include_directories(housing_core PUBLIC src)
-find_package(Threads REQUIRED)
-target_link_libraries(housing_core PUBLIC housing_options housing_boost_math Threads::Threads)
+    src/collectors/recorder.cpp)
+target_link_libraries(housing_collectors PUBLIC housing_world Threads::Threads)
+
+housing_add_layer(housing_model
+    src/model/model.cpp)
+target_link_libraries(housing_model PUBLIC housing_collectors)
+
+# Everything but main, under one name (the tests link it)
+add_library(housing_core INTERFACE)
+target_link_libraries(housing_core INTERFACE housing_model housing_cli)
+
+set(HOUSING_LAYERS housing_utilities housing_cli housing_config housing_data housing_world
+    housing_collectors housing_model)
 
 add_executable(housing-model src/main.cpp)
 target_link_libraries(housing-model PRIVATE housing_core)
@@ -138,7 +175,7 @@ if(HOUSING_LTO)
     include(CheckIPOSupported)
     check_ipo_supported(RESULT _housing_ipo_supported OUTPUT _housing_ipo_error LANGUAGES CXX)
     if(_housing_ipo_supported)
-        set_target_properties(housing_core housing-model PROPERTIES INTERPROCEDURAL_OPTIMIZATION_RELEASE ON)
+        set_target_properties(${HOUSING_LAYERS} housing-model PROPERTIES INTERPROCEDURAL_OPTIMIZATION_RELEASE ON)
     else()
         message(WARNING "HOUSING_LTO: link-time optimisation is not supported here: ${_housing_ipo_error}")
     endif()

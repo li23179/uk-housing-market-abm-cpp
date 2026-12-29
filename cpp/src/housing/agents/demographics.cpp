@@ -1,4 +1,4 @@
-#include "housing/demographics.hpp"
+#include "housing/agents/demographics.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -8,7 +8,7 @@
 #include <stdexcept>
 #include <utility>
 
-#include "housing/household.hpp"
+#include "housing/agents/household.hpp"
 #include "utilities/uniform.hpp"
 
 namespace housing {
@@ -41,8 +41,7 @@ std::size_t Demographics::ageBand(double age) const {
 }
 
 void Demographics::updateHouseholdsPerAgeBand() {
-    // Age everyone a month and count households per band (those past the last bin land in the
-    // extra band, where they die for sure)
+    // Age everyone and count per band (past the last bin: the extra band, where all die)
     std::fill(householdsPerAgeBand_.begin(), householdsPerAgeBand_.end(), 0);
     for (const auto& household : *households_) {
         household->ageOneMonth();
@@ -81,11 +80,9 @@ void Demographics::updateDeathProbabilities() {
 }
 
 void Demographics::implementDeaths() {
-    // One pass that moves each survivor down over the dead, rather than erasing each death from
-    // the middle of the vector, which made the deaths quadratic in the population. While the pass
-    // runs, the population is the survivors so far, [0, kept), then the households not visited
-    // yet, (read, end): Java's list after iterator.remove(). An heir is drawn by its index in that
-    // sequence, so the same draws pick the same heirs as erasing would.
+    // One compacting pass (erasing each death was quadratic). Mid-pass the population is
+    // [0, kept) then (read, end), as Java's list after iterator.remove(), so heirs drawn by index
+    // are the same as with erasing.
     std::vector<std::unique_ptr<Household>>& households = *households_;
     const std::size_t n = households.size();
     std::size_t kept = 0;
@@ -102,8 +99,7 @@ void Demographics::implementDeaths() {
         if (alive == 0) throw std::logic_error("Demographics: the last household died with no heir");
         const auto heir = std::uniform_int_distribution<std::size_t>(0, alive - 1)(env_->rng);
         deceased->transferAllWealthTo(heir < kept ? *households[heir] : *households[read + 1 + (heir - kept)]);
-        // One death fewer to go in this band, so it does not lose more than its surplus (which tends to
-        // leave a slight overpopulation)
+        // One death fewer to go in this band, so it never loses more than its surplus
         ++birthsAndDeaths_[i];
         --householdsPerAgeBand_[i];
         deathProbabilities_[i] = -static_cast<double>(birthsAndDeaths_[i]) / householdsPerAgeBand_[i];

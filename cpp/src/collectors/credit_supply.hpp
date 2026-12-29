@@ -1,18 +1,15 @@
 #pragma once
 
 /// @file
-/// collectors.CreditSupply: new mortgages each month (numbers, credit, and the LTV and LTI ratios
-/// of owner-occupier and buy-to-let loans over a rolling window) and the stock of mortgage credit.
-///
-/// Java reads Model.bank when asked for the number of mortgages; here postClearingRecord keeps it
-/// with the interest rate, read from the same bank at the same time.
+/// collectors.CreditSupply: new mortgages (counts, credit, LTV and LTI over a rolling window), the
+/// credit stock, the number of mortgages and the interest rate.
 
 #include <array>
 #include <cstdint>
 #include <vector>
 
 #include "config/config.hpp"
-#include "housing/market_interfaces.hpp"
+#include "housing/markets/market_interfaces.hpp"
 
 namespace housing {
 class Bank;
@@ -26,15 +23,13 @@ public:
     /// Keeps rollingWindow months of new-mortgage data; targetPopulation sizes the buffers.
     CreditSupply(std::int32_t targetPopulation, std::int32_t rollingWindow);
 
-    /// Start of a simulation: no loans, no credit
-    /// (a new object starts there; call init() only to restart a simulation on the same object).
+    /// Restart: no loans, no credit.
     void init();
 
     /// Start of a month: reset this month's slot of the rolling window and its counters.
     void preClearingResetCounters(std::int32_t currentTime);
 
-    /// End of a month: the bank's interest rate, its stock of credit, and the growth of credit over
-    /// the last twelve months.
+    /// End of a month: the bank's rate, credit stock and twelve-month credit growth.
     void postClearingRecord(const housing::Bank& bank);
 
     /// CreditSupplySink: a new mortgage.

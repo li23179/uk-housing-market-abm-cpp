@@ -1,18 +1,10 @@
 #pragma once
 
 /// @file
-/// HousePayments: a household's houses and their payment agreements, in house id order (Java's
-/// TreeMap<House, PaymentAgreement>).
-///
-/// A household holds a handful of houses (its home, perhaps a few investment properties, or a debt
-/// left on a house it sold), and every month several loops walk all of them. A std::map puts each
-/// entry in its own heap node, so those walks follow a pointer per entry; here the entries sit in
-/// one sorted vector. It offers the part of std::map's interface the model uses, with the same
-/// order and the same results. One difference: inserting or erasing invalidates every iterator
-/// (std::map only invalidates the erased one). Erase inside a loop through erase(iterator), which
-/// returns the next entry, as the model's loops do, and do not insert while iterating.
-///
-/// std::flat_map (C++23) would do this, but the project is C++20 and GCC 13 lacks it.
+/// HousePayments: a household's houses and agreements in house id order (Java's TreeMap), as a
+/// sorted vector: households hold a few houses and walk them every month, so this beats a
+/// std::map. Unlike std::map, insert and erase invalidate all iterators: erase in loops through
+/// erase(iterator) and never insert while iterating. (std::flat_map needs C++23.)
 
 #include <algorithm>
 #include <cstddef>
@@ -21,8 +13,8 @@
 #include <utility>
 #include <vector>
 
-#include "housing/house.hpp"
-#include "housing/payment_agreement.hpp"
+#include "housing/contracts/house.hpp"
+#include "housing/contracts/payment_agreement.hpp"
 
 namespace housing {
 

@@ -1,15 +1,9 @@
 #pragma once
 
 /// @file
-/// housing.HousingMarketRecord, HouseOfferRecord and HouseBidderRecord: the market's records of
-/// offers (a house for sale or rent) and bids (a household wanting one), and the orderings the
-/// markets' priority queues use.
-///
-/// Java numbers records from a static counter (id_pool++, so the first record is 0) reset at the
-/// start of each simulation; the id breaks ties so that the queues' order is repeatable. Here the
-/// id is passed in by whoever creates the records for a run.
-///
-/// All pointers are non-owning.
+/// housing.HousingMarketRecord, HouseOfferRecord, HouseBidderRecord: offers and bids, and the
+/// orderings the markets' queues use. Ids (passed in; Java: a static counter) break ties so the
+/// order is repeatable. Pointers are non-owning.
 
 #include <compare>
 #include <cstdint>
@@ -21,8 +15,7 @@ class House;
 class Household;
 class HouseBidderRecord;
 
-/// Numbers the market records of one run (Java: HousingMarketRecord's static id_pool, reset for
-/// each simulation). Offers and bids, on both markets, share one sequence starting at 0.
+/// Record ids of one run: offers and bids on both markets share one sequence from 0.
 class RecordIdPool {
 public:
     /// The next id: 0, 1, 2, ...
@@ -75,8 +68,7 @@ private:
     std::int32_t id_;
 };
 
-/// Where an offer's expected yield comes from: in Java, Model.rentalMarketStats (average flow
-/// yield per quality) and Model.housingMarketStats (expected average sale price per quality).
+/// Where an offer's expected yield comes from (flow yield and average price per quality).
 class OfferYieldSource {
 public:
     virtual ~OfferYieldSource() = default;
@@ -98,9 +90,7 @@ public:
 
     /// Quality band of the house.
     [[nodiscard]] std::int32_t getQuality() const override;
-    /// Expected gross rental yield of this house: the average flow yield of its quality times the
-    /// expected average sale price of its quality, over its own price (updated with the price;
-    /// unchanged by a price <= 0; 0 if the first price was <= 0).
+    /// Expected gross yield: quality's flow yield x quality's average price / this price (kept if price <= 0).
     [[nodiscard]] double getYield() const override { return houseSpecificYield_; }
     /// Change the price and recompute the yield.
     void setPrice(double newPrice) override;

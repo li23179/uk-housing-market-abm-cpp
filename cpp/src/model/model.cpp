@@ -9,7 +9,7 @@
 #include <thread>
 #include <vector>
 
-#include "housing/household.hpp"
+#include "housing/agents/household.hpp"
 
 namespace housing::model {
 

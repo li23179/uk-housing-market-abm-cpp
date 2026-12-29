@@ -1,9 +1,7 @@
 #include "utilities/pdf.hpp"
 
-#include <cmath>
 #include <stdexcept>
 #include <utility>
-
 
 namespace housing::utilities {
 namespace {
@@ -66,9 +64,8 @@ double Pdf::inverseCumulativeProbability(double p) const {
 }
 
 void Pdf::initInverseCDF() {
-    // Integrates pdf over kIntegrationSteps steps, from start + dx/2 up to end - dx/2, recording
-    // the values of x at which the cumulative probability hits quantiles. Statement for statement
-    // the Java loop.
+    // Midpoint integration over kIntegrationSteps, recording x where the CDF reaches each quantile
+    // (Java's loop, statement for statement).
     if (nSamples_ < 1) throw std::invalid_argument("Pdf needs at least one CDF sample");
     inverseCDF_.assign(static_cast<std::size_t>(nSamples_), 0.0);
     const double dx = (end - start) / kIntegrationSteps;

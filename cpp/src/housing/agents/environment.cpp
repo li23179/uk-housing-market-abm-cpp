@@ -1,4 +1,4 @@
-#include "housing/environment.hpp"
+#include "housing/agents/environment.hpp"
 
 namespace housing {
 

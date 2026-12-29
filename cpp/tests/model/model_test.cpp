@@ -16,8 +16,8 @@
 #include <string>
 #include <vector>
 
-#include "housing/house.hpp"
-#include "housing/household.hpp"
+#include "housing/contracts/house.hpp"
+#include "housing/agents/household.hpp"
 #include "collectors/recorder.hpp"
 #include "model/model.hpp"
 #include "support/agent_world.hpp"

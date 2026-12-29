@@ -1,13 +1,13 @@
-#include "housing/household.hpp"
+#include "housing/agents/household.hpp"
 
 #include <algorithm>
 #include <iostream>
 #include <random>
 #include <stdexcept>
 
-#include "housing/environment.hpp"
-#include "housing/government.hpp"
-#include "housing/housing_market_record.hpp"
+#include "housing/agents/environment.hpp"
+#include "housing/agents/government.hpp"
+#include "housing/markets/housing_market_record.hpp"
 #include "utilities/uniform.hpp"
 
 namespace housing {
@@ -142,8 +142,7 @@ double Household::getMonthlyNetEmploymentIncome() const {
 }
 
 double Household::getAnnualFinanceCosts() const {
-    // Mortgage payments on houses let to a paying tenant (tax relief assumes buy-to-let mortgages
-    // are interest-only and inherited houses carry no debt)
+    // Mortgage payments on houses let to a paying tenant
     double financeCosts = 0.0;
     for (const auto& [house, payment] : housePayments_) {
         if (asMortgage(payment.get()) != nullptr && house->owner == this &&
@@ -177,8 +176,7 @@ void Household::recalculateMonthlyGrossRentalIncome() const {
 //----- Methods for house owners -----//
 
 void Household::manageHouse(House& house) {
-    // For sale (and not just listed): cut the price if still above the debt, otherwise withdraw
-    // it (investment properties stay on the rental market)
+    // For sale: cut the price if still above the debt, else withdraw it (it stays on the rental market)
     if (HouseOfferRecord* forSale = house.getSaleRecord(); forSale != nullptr) {
         if (env_->time > forSale->gettInitialListing()) {
             const double newPrice = behaviour_.rethinkHouseSalePrice(*forSale);
@@ -382,8 +380,7 @@ void Household::inheritHouse(House& house, double oldPurchasePrice) {
     nullMortgage->downPayment = 0.0;
     nullMortgage->monthlyInterestRate = 0.0;
     nullMortgage->monthlyPayment = 0.0;
-    // If the principal were not 0, manageHouse would need to retry selling, or non-investors could
-    // keep investment properties for ever
+    // A zero principal, so manageHouse need not retry selling
     nullMortgage->principal = 0.0;
     nullMortgage->purchasePrice = oldPurchasePrice;
     housePayments_[&house] = nullMortgage;
@@ -419,11 +416,6 @@ std::int32_t Household::getNProperties() const {
         std::count_if(housePayments_.begin(), housePayments_.end(), [this](const auto& entry) {
             return asMortgage(entry.second.get()) != nullptr && entry.first->owner == this;
         }));
-}
-
-double Household::getHomeEquity() const {
-    if (!isHomeowner()) return 0.0;
-    return env_->housingMarketStats.getExpAvSalePriceForQuality(home_->getQuality()) - mortgageOn(*home_).principal;
 }
 
 MortgageAgreement* Household::mortgageFor(const House& house) const {

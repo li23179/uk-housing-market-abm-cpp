@@ -14,12 +14,12 @@
 #include <string>
 #include <vector>
 
-#include "housing/bank.hpp"
-#include "housing/government.hpp"
-#include "housing/house.hpp"
-#include "housing/household.hpp"
-#include "housing/household_behaviour.hpp"
-#include "housing/housing_market_record.hpp"
+#include "housing/agents/bank.hpp"
+#include "housing/agents/government.hpp"
+#include "housing/agents/household.hpp"
+#include "housing/agents/household_behaviour.hpp"
+#include "housing/contracts/house.hpp"
+#include "housing/markets/housing_market_record.hpp"
 #include "support/agent_world.hpp"
 #include "support/reference_data.hpp"
 

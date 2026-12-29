@@ -1,10 +1,8 @@
 #pragma once
 
 /// @file
-/// What the agents need from the markets, and what agents and markets need from the statistics
-/// collectors (implemented in src/collectors). Java reaches them through static fields of Model
-/// (Model.houseSaleMarket, Model.housingMarketStats, ...); here each run hands its agents and
-/// markets references to these interfaces, and tests hand them fakes.
+/// What agents need from the markets, and agents and markets from the statistics (src/collectors).
+/// Java uses static fields of Model; here each run passes references, and tests pass fakes.
 
 #include <cstdint>
 
@@ -31,9 +29,7 @@ public:
     virtual void bid(Household& buyer, double price, bool BTLBid, double desiredDownPayment) = 0;
 };
 
-/// Where a market reports each completed transaction: collectors.HousingMarketStats (sales) or
-/// RentalMarketStats (lettings).recordTransaction. Called after both sides have completed it and,
-/// for a sale, before the house changes owner.
+/// Where a market reports each completed transaction, before a sold house changes owner.
 class TransactionSink {
 public:
     virtual ~TransactionSink() = default;
@@ -93,8 +89,7 @@ public:
 class CreditSupplySink {
 public:
     virtual ~CreditSupplySink() = default;
-    /// A new mortgage with a positive principal (Java passes the household; collectors.CreditSupply
-    /// reads its annual gross employment income and whether it is a buy-to-let investor).
+    /// A new mortgage with a positive principal.
     virtual void recordLoan(const Borrower& borrower, const MortgageAgreement& mortgage) = 0;
 };
 

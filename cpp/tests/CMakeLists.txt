@@ -159,6 +159,12 @@ endforeach()
 # Any test without a phase tag comes last, so a missing tag never drops a test from the run.
 catch_discover_tests(housing_tests TEST_SPEC "${housing_no_phase_spec}" ${housing_discover_args})
 
+# The code's layers (ARCHITECTURE.md, section 2): no source file includes a header of a higher layer.
+# Part of the project structure, so labelled phase1 too (run_by_phase.sh runs phase labels only).
+add_test(NAME source_layers_respected
+        COMMAND ${CMAKE_COMMAND} -DSRC=${PROJECT_SOURCE_DIR}/src -P ${CMAKE_CURRENT_SOURCE_DIR}/check_layers.cmake)
+set_tests_properties(source_layers_respected PROPERTIES LABELS "phase1;layers")
+
 # Runs the tests phase by phase, with a heading before each phase and a summary at the end:
 #   cmake --build --preset ci --target test-by-phase
 add_custom_target(test-by-phase

@@ -1,4 +1,4 @@
-#include "housing/payment_agreement.hpp"
+#include "housing/contracts/payment_agreement.hpp"
 
 namespace housing {
 
