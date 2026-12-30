@@ -10,6 +10,8 @@ raw model runs it is made from are in `runs/`, which git ignores (about 5.1 GB).
 |---|---|---|
 | [level3/v4.26](level3/v4.26), [level3/v0](level3/v0), [level3/v4.0](level3/v4.0) | Level 3: 200 Java runs (seeds 1–200) against 200 C++ runs (seeds 1001–1200), every output column | 122 of 122 EQUIVALENT each |
 | [level3/v4.26-before-tolerance](level3/v4.26-before-tolerance) | Level 3 before the desired-balance tolerance was added to both models: the investor-gate knife-edge | 119 EQUIVALENT, 2 DIFFERENT, 1 INCONCLUSIVE; `result-no-fma.txt` is the C++ build without floating-point contraction |
+| [level3b](level3b) | Level 3b: trajectory features (burn-in block means, autocorrelation, spectral shares) of every output column; `self-check/` Java against Java and C++ against C++ (v0); `<version>/` at 200 runs per side, `<version>-n400/` at 400 (Java 1–400, C++ 1001–1400). Per-run values are not kept (4 MB each): `--per-run-csv` recomputes them | n = 400: 789 of 789 EQUIVALENT each (n = 200: 788 of 789 each) |
+| [report](report) | Figures for the MSc report (vector PDF) and where each goes: [report/README.md](report/README.md) | |
 | [level5/v4.26](level5/v4.26) | Level 5: four policy experiments × 15 core indicators, effects paired by seed | 60 of 60 EQUIVALENT, no opposite sign |
 | [dashboard-kpis/v4.26](dashboard-kpis/v4.26), [dashboard-kpis/v0](dashboard-kpis/v0), [dashboard-kpis/v4.0](dashboard-kpis/v4.0) | Phase 8: the dashboard's 432 KPIs (mean, CV, range, trend of 27 indicators in 4 windows) on the Level 3 runs, CVs as ln(CV); v0 with 200 more seeds per side. `linear-cv/` is the first run, before CVs were logged | 432 of 432 EQUIVALENT each (first run: 431, 428, 430) |
 | [benchmark](benchmark) | Run time and peak memory against number of households, Java and C++, 3 seeds each | C++ 1.2–1.6× faster up to 20,000 households, level at 50,000 |
@@ -44,6 +46,13 @@ python3 -m scripts.python.cpp_port.run_seeds --model cpp  --seeds 1001-1200 --ve
 
 # Level 5
 python3 -m scripts.python.cpp_port.relational_alignment run --out cpp/figures/runs/level5/v4.26
+
+# Level 3b: 200 more seeds per side for v4.26 and v4.0 (v0 uses the Phase 8 runs), and 400 more C++ v0 seeds for the self-check
+python3 -m scripts.python.cpp_port.run_seeds --model java --seeds 201-400   --version v4.26 --out cpp/figures/runs/level3b/v4.26/java
+python3 -m scripts.python.cpp_port.run_seeds --model cpp  --seeds 1201-1400 --version v4.26 --out cpp/figures/runs/level3b/v4.26/cpp
+python3 -m scripts.python.cpp_port.run_seeds --model java --seeds 201-400   --version v4.0  --out cpp/figures/runs/level3b/v4.0/java
+python3 -m scripts.python.cpp_port.run_seeds --model cpp  --seeds 1201-1400 --version v4.0  --out cpp/figures/runs/level3b/v4.0/cpp
+python3 -m scripts.python.cpp_port.run_seeds --model cpp  --seeds 1401-1800 --version v0    --out cpp/figures/runs/level3b/v0/cpp
 
 # Phase 8: 200 more v0 seeds per side, for the dashboard KPIs (the rest reuses the Level 3 runs)
 python3 -m scripts.python.cpp_port.run_seeds --model java --seeds 201-400   --version v0 --out cpp/figures/runs/dashboard-kpis/v0/java

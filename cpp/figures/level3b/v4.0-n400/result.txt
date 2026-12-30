@@ -1,0 +1,23 @@
+reference: 400 runs under cpp/figures/runs/level3/v4.0/java, cpp/figures/runs/level3b/v4.0/java
+candidate: 400 runs under cpp/figures/runs/level3/v4.0/cpp, cpp/figures/runs/level3b/v4.0/cpp
+dynamics skipped (constant over months 200-1999 in some run): HousingStock
+
+metric                                               status        diff/sd   CI low  CI high  note
+... 789 EQUIVALENT metrics hidden (use --verbose)
+
+margin ±0.5 reference SD, alpha 0.05, 90% CI in reference-SD units
+789 metrics: 789 EQUIVALENT, 0 INCONCLUSIVE, 0 DIFFERENT
+by feature:
+  T 0-1            61/61   EQUIVALENT   largest |CI bound| 0.321 SD
+  T 1-5            61/61   EQUIVALENT   largest |CI bound| 0.316 SD
+  T 5-10           61/61   EQUIVALENT   largest |CI bound| 0.327 SD
+  T 10-20          61/61   EQUIVALENT   largest |CI bound| 0.263 SD
+  T 20-40          61/61   EQUIVALENT   largest |CI bound| 0.254 SD
+  T 40-70          61/61   EQUIVALENT   largest |CI bound| 0.269 SD
+  T 70-100         61/61   EQUIVALENT   largest |CI bound| 0.259 SD
+  T 100-150        61/61   EQUIVALENT   largest |CI bound| 0.227 SD
+  T 150-200        61/61   EQUIVALENT   largest |CI bound| 0.225 SD
+  acf1             60/60   EQUIVALENT   largest |CI bound| 0.247 SD
+  acf12            60/60   EQUIVALENT   largest |CI bound| 0.340 SD
+  share >120m      60/60   EQUIVALENT   largest |CI bound| 0.266 SD
+  share <12m       60/60   EQUIVALENT   largest |CI bound| 0.275 SD

@@ -46,6 +46,32 @@ $PY -m scripts.python.cpp_port.plot_distributions "$before/java" "$before/cpp" -
 compare python3 -m scripts.python.cpp_port.stat_equivalence "$before/java" "$before/cpp-nofma" \
     > "$FIG/level3/v4.26-before-tolerance/result-no-fma.txt"
 
+# Level 3b: trajectory features. Self-checks on v0 first, then Java against C++ at n = 200 (the Level
+# 3 runs) and n = 400 (with 200 more seeds per side, the pass result).
+L3B=$FIG/level3b
+mkdir -p "$L3B/self-check"
+compare python3 -m scripts.python.cpp_port.trajectory_equivalence "$RUNS/level3/v0/java" \
+    "$RUNS/dashboard-kpis/v0/java" --json "$L3B/self-check/v0-java.json" > "$L3B/self-check/v0-java.txt"
+compare python3 -m scripts.python.cpp_port.trajectory_equivalence "$RUNS/level3/v0/cpp" \
+    "$RUNS/dashboard-kpis/v0/cpp" --json "$L3B/self-check/v0-cpp.json" > "$L3B/self-check/v0-cpp.txt"
+compare python3 -m scripts.python.cpp_port.trajectory_equivalence "$RUNS/level3/v0/cpp" \
+    "$RUNS/level3b/v0/cpp" --also-reference "$RUNS/dashboard-kpis/v0/cpp" \
+    --json "$L3B/self-check/v0-cpp-n400.json" > "$L3B/self-check/v0-cpp-n400.txt"
+for version in v4.26 v0 v4.0; do
+    mkdir -p "$L3B/$version" "$L3B/$version-n400"
+    compare python3 -m scripts.python.cpp_port.trajectory_equivalence "$RUNS/level3/$version/java" \
+        "$RUNS/level3/$version/cpp" --json "$L3B/$version/result.json" > "$L3B/$version/result.txt"
+done
+compare python3 -m scripts.python.cpp_port.trajectory_equivalence "$RUNS/level3/v0/java" "$RUNS/level3/v0/cpp" \
+    --also-reference "$RUNS/dashboard-kpis/v0/java" --also-candidate "$RUNS/dashboard-kpis/v0/cpp" \
+    --json "$L3B/v0-n400/result.json" > "$L3B/v0-n400/result.txt"
+for version in v4.26 v4.0; do
+    compare python3 -m scripts.python.cpp_port.trajectory_equivalence "$RUNS/level3/$version/java" \
+        "$RUNS/level3/$version/cpp" --also-reference "$RUNS/level3b/$version/java" \
+        --also-candidate "$RUNS/level3b/$version/cpp" \
+        --json "$L3B/$version-n400/result.json" > "$L3B/$version-n400/result.txt"
+done
+
 # Level 5: policy effects, Java seeds 1-200 against C++ seeds 1001-1200.
 out=$FIG/level5/v4.26
 mkdir -p "$out"
@@ -77,5 +103,8 @@ dashboard_kpis v0 "v0, Java seeds 1-400 and C++ seeds 1001-1400" \
 
 # Run time and memory against population.
 $PY -m scripts.python.cpp_port.benchmark_population plot --out "$FIG/benchmark" > "$FIG/benchmark/summary.txt"
+
+# Figures for the MSc report (cpp/figures/report/README.md).
+$PY -m scripts.python.cpp_port.report_figures --out "$FIG/report"
 
 echo "done: $FIG"

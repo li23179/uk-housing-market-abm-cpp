@@ -46,6 +46,7 @@ noise, so those parts are compared with Java value by value.
 | **Numerical identity**, C++ against itself | whole runs on one platform | **Level 4**: repeatability, run isolation, thread-count invariance | 7, 9 | done for phases 7 and 9 |
 | **Distributional equivalence**, components | each random draw: which distribution and parameters | **Level 2**: KS and chi-square tests at fixed seeds | 2, 4, 5 | done for phases 2, 4 and 5 |
 | **Distributional equivalence**, whole model | every output metric | **Level 3**: TOST equivalence test, 200 Java runs against 200 C++ runs | 7, 8, 10 | v4.26, v0 and v4.0: 122 of 122 EQUIVALENT each (after the desired-balance tolerance, see Level 3) |
+| **Distributional equivalence**, trajectories | the burn-in path and the settled dynamics of every output column | **Level 3b**: the Level 3 test on trajectory features (burn-in block means, autocorrelation, spectral shares) | — | v4.26, v0 and v4.0: 789 of 789 EQUIVALENT each at 400 runs per side |
 | **Relational alignment** | responses to policy and parameter changes | **Level 5**: the same experiment in both models gives effects of the same sign and size | 7, 10 | v4.26: 60 of 60 EQUIVALENT, no opposite sign (4 policy experiments × 15 core indicators) |
 
 Level 0 (build hygiene) is not a replication standard. It is a precondition for all of them:
@@ -65,6 +66,7 @@ drifted.
 | 1. Deterministic parts against Java | Given the same inputs, does each function return what Java returns? | Catch2 tests against Java reference dumps | exact for values read from files; 1e-13 relative for computed values (1e-9 for numerical integration) |
 | 2. Random parts, statistically | Does each draw come from the right distribution? | Catch2 tests at fixed seeds: Kolmogorov–Smirnov, chi-square | below the α = 0.001 critical value |
 | 3. Whole model against Java | Are the C++ model's outputs equivalent in distribution to Java's? | `stat_equivalence.py` (TOST) | every metric EQUIVALENT |
+| 3b. Trajectories against Java | Do the burn-in path and the settled dynamics match too? | `trajectory_equivalence.py` (TOST) | every metric EQUIVALENT |
 | 4. C++ against itself | Does a run depend only on its config and seed? | `compare_outputs.py --rtol 0 --atol 0` | identical output |
 | 5. Relational alignment | Do both models respond the same way to the same change? | `relational_alignment.py` (paired TOST) | every effect EQUIVALENT, none of opposite sign |
 
@@ -361,6 +363,76 @@ Level 3 therefore passes for all three versions.
 Run the comparison for every config version the port supports: at least v4.26, plus v0 and v4.0
 to cover older parameterisations. The Java golden master (`golden_master.py`) remains a fixed
 record of Java's output, but its 8 seeds per case are too few for Level 3.
+
+### Level 3b: trajectories against Java (distributional equivalence, whole model)
+
+Level 3 reduces each run to time means and time SDs over months 200–2000. Two models can agree on
+those and still differ in the shape of their paths: how they leave the initial state, or how
+persistent and cyclical they are once settled. Level 3b compares trajectory features instead:
+
+```bash
+python3 -m scripts.python.cpp_port.trajectory_equivalence <java_runs_dir> <cpp_runs_dir>
+```
+
+Method, fixed on 2026-12-29 **before any result was looked at**. For every numeric column of
+`Output-run1.csv`, each run gives:
+
+- **Transient** (months 0–199, which Level 3 never sees): the column's mean over each of 9 blocks
+  of months, [0,1), [1,5), [5,10), [10,20), [20,40), [40,70), [70,100), [100,150) and [150,200).
+  The blocks are short at the start, where the model moves fastest.
+- **Dynamics** (months 200–1999, the Level 3 window, linearly detrended per run): autocorrelation
+  at lags 1 and 12, and the share of the periodogram's variance at periods over 120 months and
+  under 12 months. A column that is constant in the window in any run has no dynamics metrics.
+  They are skipped and listed, and Level 3's time SD covers that column.
+
+Every feature is a metric with one value per run, tested exactly as in Level 3
+(`stat_equivalence.compare_sets`: TOST, margin 0.5 Java SD, α = 0.05; DIFFERENT by Welch with Holm
+correction over all metrics). The runs are the Level 3 runs (Java seeds 1–200 against C++ seeds
+1001–1200), so no new runs are needed.
+
+Pass rule: every metric EQUIVALENT, for v4.26, v0 and v4.0. There are about 800 metrics per
+version. With no true difference, one metric fails TOST with probability about 0.1% at n = 200,
+so an INCONCLUSIVE metric or two can occur by chance. As in Level 3, an INCONCLUSIVE version is
+rerun with 200 more seeds per side (n = 400; v0 already has them, in
+`cpp/figures/runs/dashboard-kpis/v0/`). Every DIFFERENT is investigated. No metric, run or block
+is dropped and the margin is not widened.
+
+Self-checks, run before the C++ comparisons: Java seeds 1–200 against Java seeds 201–400 (v0), and
+C++ seeds 1001–1200 against 1201–1400 (v0). Both must pass, or the method is miscalibrated.
+
+**Results, 2026-12-29** (reports in [figures/level3b](figures/level3b); `HousingStock` has no
+dynamics metrics, being constant after month 200 in some runs, so each version has 789 metrics):
+
+| Comparison | n per side | Result | Largest 90% CI bound |
+|---|---|---|---|
+| Self-check, Java against Java (v0) | 200 | 789 of 789 EQUIVALENT | 0.48 SD |
+| Self-check, C++ against C++ (v0) | 200 | 786 EQUIVALENT, 3 INCONCLUSIVE | `nBTLBankrupt`, months 1–20, 0.55 SD |
+| the same, rerun with more seeds (C++ 1001–1400 against 1401–1800) | 400 | 789 of 789 EQUIVALENT | 0.36 SD |
+| Java against C++, v4.26 | 200 | 788 EQUIVALENT, 1 INCONCLUSIVE | `nonHousingConsumption`, months 20–39, 0.50 SD |
+| Java against C++, v0 | 200 | 788 EQUIVALENT, 1 INCONCLUSIVE | `nonHousingConsumption`, month 0, 0.50 SD |
+| Java against C++, v4.0 | 200 | 788 EQUIVALENT, 1 INCONCLUSIVE | `Sale AvBidPrice`, months 5–9, 0.50 SD |
+| Java against C++, v4.26 (Java 1–400, C++ 1001–1400) | 400 | **789 of 789 EQUIVALENT** | 0.35 SD |
+| Java against C++, v0 (the same seeds) | 400 | **789 of 789 EQUIVALENT** | 0.39 SD |
+| Java against C++, v4.0 (the same seeds) | 400 | **789 of 789 EQUIVALENT** | 0.34 SD |
+
+The C++ self-check's three INCONCLUSIVE metrics were one chance event in a zero-inflated count
+(35–43% of runs have no buy-to-let bankruptcy in months 1–20, and the mean of a set of 200 runs
+varies by about 0.3 SD between seed sets, Java's included). At n = 400 it is +0.07 to +0.09 SD.
+The rule set before the results was followed: INCONCLUSIVE at n = 200 led to n = 400, with the
+method unchanged. **Level 3b passes for v4.26, v0 and v4.0.** No autocorrelation or spectral-share
+metric came near the margin in any version, so the settled dynamics (persistence, cycle lengths)
+agree.
+
+Worth watching: C++ non-housing consumption is above Java's in every one of the 9 burn-in blocks
+in all three versions (27 of 27 positive). At n = 400 the difference is +0.01 to +0.21 SD (0.1–0.2%
+of the level), largest in the first months and inside the margin; after month 200 its sign differs
+between versions (Level 3). Level 1 shows that the consumption rule matches Java exactly given its
+inputs, so the likely source is an input that depends on random draws, such as initial wealth or
+income. Not investigated yet.
+
+Runs: the Level 3 runs, plus Java seeds 201–400 and C++ seeds 1201–1400 for v4.26 and v4.0 in
+`cpp/figures/runs/level3b/<version>/`, the Phase 8 v0 runs in `cpp/figures/runs/dashboard-kpis/v0/`,
+and C++ v0 seeds 1401–1800 in `cpp/figures/runs/level3b/v0/cpp/`.
 
 ### Level 4: C++ against itself (numerical identity within the port)
 

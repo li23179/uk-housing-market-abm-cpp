@@ -1,0 +1,26 @@
+reference: 200 runs under cpp/figures/runs/level3/v0/cpp
+candidate: 200 runs under cpp/figures/runs/dashboard-kpis/v0/cpp
+dynamics skipped (constant over months 200-1999 in some run): HousingStock
+
+metric                                               status        diff/sd   CI low  CI high  note
+nBTLBankrupt [T 1-5]                                 INCONCLUSIVE   +0.367   +0.182   +0.552  
+nBTLBankrupt [T 10-20]                               INCONCLUSIVE   +0.333   +0.148   +0.517  
+nBTLBankrupt [T 5-10]                                INCONCLUSIVE   +0.326   +0.142   +0.511  
+... 786 EQUIVALENT metrics hidden (use --verbose)
+
+margin ±0.5 reference SD, alpha 0.05, 90% CI in reference-SD units
+789 metrics: 786 EQUIVALENT, 3 INCONCLUSIVE, 0 DIFFERENT
+by feature:
+  T 0-1            61/61   EQUIVALENT   largest |CI bound| 0.396 SD
+  T 1-5            60/61   EQUIVALENT   largest |CI bound| 0.552 SD
+  T 5-10           60/61   EQUIVALENT   largest |CI bound| 0.511 SD
+  T 10-20          60/61   EQUIVALENT   largest |CI bound| 0.517 SD
+  T 20-40          61/61   EQUIVALENT   largest |CI bound| 0.462 SD
+  T 40-70          61/61   EQUIVALENT   largest |CI bound| 0.448 SD
+  T 70-100         61/61   EQUIVALENT   largest |CI bound| 0.418 SD
+  T 100-150        61/61   EQUIVALENT   largest |CI bound| 0.487 SD
+  T 150-200        61/61   EQUIVALENT   largest |CI bound| 0.443 SD
+  acf1             60/60   EQUIVALENT   largest |CI bound| 0.343 SD
+  acf12            60/60   EQUIVALENT   largest |CI bound| 0.415 SD
+  share >120m      60/60   EQUIVALENT   largest |CI bound| 0.363 SD
+  share <12m       60/60   EQUIVALENT   largest |CI bound| 0.344 SD
